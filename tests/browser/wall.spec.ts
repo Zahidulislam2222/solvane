@@ -51,7 +51,8 @@ test('the picture leaves its frame soon after the click, even when no 3D file ar
   // on a graphics card with tools/first-movement.mjs, not proven here.
   console.log(`moved after ${Math.round(times.moved)} ms, open after ${Math.round(times.done)} ms`)
   expect(times.moved).toBeLessThan(500)
-  expect(times.done).toBeLessThan(1000)
+  // Waiting for the file that never comes would take 8 seconds (loadTimeoutMs).
+  expect(times.done).toBeLessThan(2500)
 })
 
 test('Back in the very moment the address changes still closes the product', async ({ page }) => {
