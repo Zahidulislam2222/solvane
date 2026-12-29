@@ -1,7 +1,9 @@
-import { DAY, emailReady, log, MINUTE, service, type Env } from './env'
-import { sendEmails } from './email'
+import { DAY, emailReady, log, MINUTE, service, shop, type Env } from './env'
+import { sendMail } from './mail'
+import { finishRefunds, tellWaiting } from './order-work'
 import { checkWithStripe, type OrderRow } from './orders'
 import type { PaymentGateway } from './payment'
+import { loadShop } from './rules'
 
 export type Job = 'settle' | 'emails' | 'compare' | 'cleanup'
 
@@ -9,8 +11,15 @@ export type Job = 'settle' | 'emails' | 'compare' | 'cleanup'
 export const jobFor = (time: number) => service.timer.turns[Math.floor(time / (5 * MINUTE)) % service.timer.turns.length] as Job
 
 export async function runJob(job: Job, env: Env, pay: PaymentGateway, now: number) {
-  if (job === 'settle') await settleOld(env, pay, now)
-  if (job === 'emails') await sendEmails(env, now)
+  if (job === 'settle') {
+    await settleOld(env, pay, now)
+    await finishRefunds(env, pay, now)
+  }
+  if (job === 'emails') {
+    await loadShop(env.DB)
+    await tellWaiting(env.DB, now)
+    await sendMail(env, now)
+  }
   if (job === 'compare') await compare(env, now)
   if (job === 'cleanup') await cleanup(env.DB, now)
 }
@@ -46,7 +55,7 @@ async function compare(env: Env, now: number) {
     ...stuck.map((e) => notice(env.DB, 'payment-message-not-handled', e.event_id, now)),
     ...old.map((o) => notice(env.DB, 'order-waits-too-long', o.number, now)),
     ...(emailReady(env) ? [] : [env.DB.prepare(`INSERT OR IGNORE INTO notice (kind, detail, created_at)
-      SELECT 'emails-wait-no-email-service', 'emails', ? WHERE EXISTS (SELECT 1 FROM email_job WHERE state = 'waiting')`).bind(now)]),
+      SELECT 'emails-wait-no-email-service', 'emails', ? WHERE EXISTS (SELECT 1 FROM mail WHERE state = 'waiting')`).bind(now)]),
   ]
   if (statements.length) await env.DB.batch(statements)
 }
@@ -61,8 +70,18 @@ export async function cleanup(db: D1Database, now: number) {
     db.prepare(`INSERT OR IGNORE INTO notice (kind, detail, created_at)
       SELECT 'order-deleted-undecided', number || COALESCE(' ' || payment_id, ''), ?1 FROM orders WHERE delete_after <= ?1 AND state = 'needs_owner'`).bind(now),
     db.prepare("UPDATE orders SET state = 'cancelled' WHERE delete_after <= ? AND state = 'needs_owner'").bind(now),
-    db.prepare('DELETE FROM email_job WHERE delete_after <= ?').bind(now),
     db.prepare("DELETE FROM orders WHERE delete_after <= ?").bind(now),
+    db.prepare('DELETE FROM mail WHERE created_at <= ?').bind(now - shop.personalDataDays * DAY),
+    db.prepare('DELETE FROM session WHERE expires_at <= ?').bind(now),
+    db.prepare('DELETE FROM ticket WHERE expires_at <= ?').bind(now),
+    db.prepare('DELETE FROM sign_in_try WHERE last_at <= ?').bind(now - DAY),
+    db.prepare("DELETE FROM thread WHERE changed_at <= ?").bind(now - service.keepDays.messages * DAY),
+    db.prepare('DELETE FROM stock_alert WHERE created_at <= ?').bind(now - service.keepDays.alerts * DAY),
+    db.prepare('DELETE FROM activity WHERE at <= ?').bind(now - service.keepDays.activity * DAY),
+    // Customers who never came back. Nobody in the team is ever deleted by the timer.
+    db.prepare("DELETE FROM account WHERE role = 'customer' AND seen_at <= ?").bind(now - service.account.idleDays * DAY),
+    // Photos that were uploaded but never used in a product.
+    db.prepare(`DELETE FROM photo WHERE created_at <= ? AND NOT EXISTS (SELECT 1 FROM own_product WHERE instr(value, photo.id) > 0)`).bind(now - DAY),
     db.prepare('DELETE FROM stripe_event WHERE received_at <= ?').bind(now - service.keepDays.notices * DAY),
     db.prepare('DELETE FROM notice WHERE created_at <= ?').bind(now - service.keepDays.notices * DAY),
     db.prepare("DELETE FROM counter WHERE day <= strftime('%Y-%m-%d', ? / 1000, 'unixepoch')").bind(now - service.keepDays.counts * DAY),

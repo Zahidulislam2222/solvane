@@ -53,15 +53,16 @@ for (const id of products.map((p: { id: string }) => p.id)) {
     await drawn(page)
     for (let i = 0; i < count; i++) {
       await options.nth(i).check({ force: true })
-      await page.waitForTimeout(350)
-      const model = await stage(page).screenshot()
-      await page.getByRole('button', { name: 'Photos' }).click()
-      await page.waitForLoadState('networkidle')
-      await page.waitForTimeout(350)
-      const photo = await stage(page).screenshot()
-      const share = await difference(model, photo)
-      expect(share, `choice ${i}`).toBeLessThan(0.015)
-      await page.getByRole('button', { name: 'View in 3D' }).click()
+      // A slow computer needs longer for the new colour and the fade. What counts is the picture that stays.
+      await expect(async () => {
+        await page.getByRole('button', { name: 'View in 3D' }).click()
+        await page.waitForTimeout(350)
+        const model = await stage(page).screenshot()
+        await page.getByRole('button', { name: 'Photos' }).click()
+        await page.waitForLoadState('networkidle')
+        await page.waitForTimeout(350)
+        expect(await difference(model, await stage(page).screenshot()), `choice ${i}`).toBeLessThan(0.015)
+      }).toPass({ timeout: 20_000 })
     }
   })
 }

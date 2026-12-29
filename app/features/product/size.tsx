@@ -18,15 +18,17 @@ export function SizeView({ product, skus, title: Title }: { product: Product; sk
   const valid = typed.trim() !== '' && own >= LOW && own <= HIGH
   const difference = Math.round((size.frameWidth - own) * 10) / 10
   const largest = Math.max(size.frameWidth, valid ? own : 0)
-  const [from, to] = photos.span[product.id]!
+  // Where the edges of the frame are in the front photo. Unknown for products added in the panel: then no line is drawn.
+  const span = (photos.span as Record<string, number[]>)[product.id]
+  const [from, to] = span ?? [0, 1]
   const share = (mm: number) => ({ '--share': mm / largest } as CSSProperties)
 
   return (
     <section className="size" aria-labelledby={`${id}-title`}>
       <Title className="section-title" id={`${id}-title`}>{t.size}</Title>
-      <div className="size-drawing" style={{ '--from': from, '--to': to } as CSSProperties}>
-        <Photo skus={skus} angle="front" alt="" sizes="(min-width: 64rem) 30vw, 90vw" />
-        <p className="size-main"><span className="size-line" aria-hidden="true" /><strong>{size.frameWidth}</strong> {t.mm}<span className="size-word">{t.frameWidth}</span></p>
+      <div className={`size-drawing${span ? '' : ' is-plain'}`} style={{ '--from': from, '--to': to } as CSSProperties}>
+        {span && <Photo skus={skus} angle="front" alt="" sizes="(min-width: 64rem) 30vw, 90vw" />}
+        <p className="size-main">{span && <span className="size-line" aria-hidden="true" />}<strong>{size.frameWidth}</strong> {t.mm}<span className="size-word">{t.frameWidth}</span></p>
       </div>
       <dl className="size-list">
         <div><dt>{t.lensWidth}</dt><dd>{size.lensWidth} {t.mm}</dd></div>

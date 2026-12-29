@@ -1,25 +1,33 @@
+import { money } from '../shared/naming'
+import type { PublicRules } from '../shared/live'
 import type { Language } from './names'
 
-/** How the shop works, for the AI guide. Numbers come from config/shop.json and are checked by a test. */
-export const GUIDE_FACTS: Record<Language, string> = {
-  en: `How the shop works:
+const cash = (language: Language, cents: number) => money(language, cents).replace(/[.,]00/, '')
+
+/** How the shop works, for the AI guide. The numbers are the owner's current ones. */
+export const GUIDE_FACTS: Record<Language, (rules: PublicRules) => string> = {
+  en: ({ offer, delivery: d, returnDays, open }) => `How the shop works:
 - Solvane is an independent project, not a business. Payments are tests: no money is taken and nothing is shipped. The products are illustrative; none was tested, also not for UV.
 - Prices are in Canadian dollars, before tax. GST 5% and QST 9.975% are added at checkout.
-- Offer: any two sunglasses together cost $239. Goggles do not count in it.
-- Pickup is free. Delivery is only offered in Quebec: $7 on the island of Montreal, $11 around Montreal, $16 in the rest of Quebec, free from $300. Other provinces and countries are not served.
+- ${offer.on ? `Offer: any two sunglasses together cost ${cash('en', offer.price)}. Goggles do not count in it.` : 'There is no offer right now.'}
+- Pickup is free. Delivery is only offered in Quebec: ${cash('en', d.fees.montreal!)} on the island of Montreal, ${cash('en', d.fees.near!)} around Montreal, ${cash('en', d.fees.quebec!)} in the rest of Quebec, free from ${cash('en', d.freeFrom)}. Other provinces and countries are not served.
 - Every product can be turned in 3D on its page with "View in 3D". Photos show the same product.
 - To check the size, measure the total width of a pair you own in millimetres and type it into "Compare with a pair you own" on the product page.
 - Lens categories: 1 is light, for flat light; 2 is medium, for mixed light; 3 is dark, for bright light. Darkness says nothing about UV.
-- There are no accounts, no returns and no prescription lenses. Contact: the address on the privacy page.`,
-  fr: `Fonctionnement de la boutique :
+- ${open ? 'The shop takes orders now.' : 'The shop takes no orders right now.'} An account is optional: it keeps orders, address and saved products. The password and the email address can be changed there.
+- An order can be cancelled on its page until it is prepared. ${returnDays ? `Something can be sent back within ${returnDays} days after it was handed over: ask for it on the order page.` : 'Returns are not offered right now.'}
+- There are no prescription lenses. Contact: the form on the help page. A person answers.`,
+  fr: ({ offer, delivery: d, returnDays, open }) => `Fonctionnement de la boutique :
 - Solvane est un projet indépendant, pas une entreprise. Les paiements sont des essais : aucun montant n’est prélevé et rien n’est expédié. Les produits sont illustratifs ; aucun n’a été testé, pas non plus pour les UV.
 - Les prix sont en dollars canadiens, avant taxes. La TPS (5 %) et la TVQ (9,975 %) s’ajoutent au paiement.
-- Offre : deux lunettes de soleil au choix coûtent 239 $ ensemble. Les lunettes de neige n’en font pas partie.
-- Le retrait est gratuit. La livraison est offerte seulement au Québec : 7 $ sur l’île de Montréal, 11 $ autour de Montréal, 16 $ ailleurs au Québec, gratuite à partir de 300 $. Les autres provinces et pays ne sont pas desservis.
+- ${offer.on ? `Offre : deux lunettes de soleil au choix coûtent ${cash('fr', offer.price)} ensemble. Les lunettes de neige n’en font pas partie.` : 'Il n’y a pas d’offre en ce moment.'}
+- Le retrait est gratuit. La livraison est offerte seulement au Québec : ${cash('fr', d.fees.montreal!)} sur l’île de Montréal, ${cash('fr', d.fees.near!)} autour de Montréal, ${cash('fr', d.fees.quebec!)} ailleurs au Québec, gratuite à partir de ${cash('fr', d.freeFrom)}. Les autres provinces et pays ne sont pas desservis.
 - Chaque produit peut être tourné en 3D sur sa page avec « Voir en 3D ». Les photos montrent le même produit.
 - Pour vérifier la taille, mesurez en millimètres la largeur totale d’une paire que vous avez et inscrivez-la dans « Comparer avec une paire à vous » sur la page du produit.
 - Catégories de verres : 1 est clair, pour la lumière plate ; 2 est moyen, pour la lumière changeante ; 3 est foncé, pour le grand soleil. La teinte ne dit rien sur les UV.
-- Il n’y a pas de compte, pas de retour et pas de verres correcteurs. Contact : l’adresse sur la page de confidentialité.`,
+- ${open ? 'La boutique prend les commandes en ce moment.' : 'La boutique ne prend pas de commandes en ce moment.'} Le compte est facultatif : il garde les commandes, l’adresse et les produits enregistrés. On peut y changer le mot de passe et l’adresse courriel.
+- Une commande peut être annulée sur sa page tant qu’elle n’est pas préparée. ${returnDays ? `Un article peut être retourné dans les ${returnDays} jours suivant la remise : la demande se fait sur la page de la commande.` : 'Les retours ne sont pas offerts en ce moment.'}
+- Il n’y a pas de verres correcteurs. Contact : le formulaire de la page d’aide. Une personne répond.`,
 }
 
 /** The only thing the guide ever says about UV, safety or standards. */

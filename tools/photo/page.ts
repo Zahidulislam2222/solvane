@@ -11,7 +11,7 @@ async function shoot(job: { product: string; skus: string[]; view: View; width: 
   const product = productById(job.product)!
   const look = lookOf(product, job.skus)
   if (shown !== product.id) {
-    await scene.show(await ProductScene.download(MODELS[product.id].file), look)
+    await scene.show(await ProductScene.download(MODELS[product.id]!.file), look)
     shown = product.id
   } else scene.setLook(look)
   scene.setSize(job.width, Math.round(job.width / stage.aspect), 1)

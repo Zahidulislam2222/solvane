@@ -1,14 +1,13 @@
 import shop from '../../config/shop.json'
 import site from '../../config/site.json'
-import { langOf, pageMeta } from '../lib/meta'
-import { useShop } from '../lib/shop'
+import { langOf } from '../lib/meta'
+import { pageMetaOf, usePages } from '../lib/pages'
 import type { Route } from './+types/privacy'
 
-export const meta = ({ params }: Route.MetaArgs) => pageMeta(langOf(params), '/privacy', 'privacy')
+export const meta = ({ params }: Route.MetaArgs) => pageMetaOf(langOf(params), '/privacy', 'privacy')
 
 export default function Privacy() {
-  const { words } = useShop()
-  const t = words.privacy
+  const t = usePages().privacy
   return (
     <main id="content" className="page narrow text">
       <h1>{t.title}</h1>

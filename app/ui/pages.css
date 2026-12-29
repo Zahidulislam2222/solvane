@@ -31,9 +31,9 @@
 .field { display: grid; gap: var(--space-1); justify-items: start; }
 .field label { font-weight: 650; }
 .field input:not([type='checkbox']) { width: min(24rem, 100%); }
-#postal { width: 11rem; text-transform: uppercase; }
+.checkout #postal { width: 11rem; text-transform: uppercase; }
 .test-card { border: 2px solid var(--color-ink); background: var(--color-paper); padding: var(--space-4) var(--space-5); display: grid; gap: var(--space-2); }
-.card-number { font-size: var(--size-title); font-weight: 700; font-variant-numeric: tabular-nums; }
+.card-number { white-space: nowrap; font-size: var(--size-title); font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (min-width: 64rem) { .checkout form { grid-template-columns: 1.2fr 1fr; column-gap: clamp(2rem, 6vw, 6rem); } }
 .order-state { border-left: 0.6rem solid var(--color-ink); background: var(--color-mat); padding: var(--space-4) var(--space-5); display: grid; gap: var(--space-1); }
 .order-state.is-paid, .order-state.is-prepared { border-color: var(--color-sun); }

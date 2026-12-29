@@ -10,7 +10,9 @@ A shop for sunglasses and snow goggles where a product comes out of its picture 
 - Photos are enough to buy. Without WebGL, with data saver, with a broken file or a slow line, the photos stay and everything else works.
 - A goggle builder: 48 goggles, each with its own address, picture, 3D view and price.
 - Sizes in millimetres and a comparison with a pair the visitor owns.
-- Cart, pickup or delivery in Quebec, taxes, an offer for two pairs, Stripe Checkout in test mode, order page, owner's order list.
+- Cart, pickup or delivery in Quebec, taxes, an offer for two pairs, Stripe Checkout in test mode, order page.
+- Customer accounts, optional: orders, saved products, messages, password and email address, two-step sign-in, a copy of all data, deletion. Buying works without one.
+- A panel for the team at `/staff`. Staff prepare and send orders, handle returns, stock, messages and reviews. Owners also set prices, offers, discount codes and delivery fees, add products with photos, invite people, and see sales and who changed what.
 - A guide with four questions, and an optional AI guide with a fixed monthly spending limit.
 - English and French.
 
@@ -22,9 +24,10 @@ A shop for sunglasses and snow goggles where a product comes out of its picture 
 | 3D | three.js without a wrapper, loaded only on interest; models made by a Blender script |
 | Photos | taken from the same 3D scene, so photo and model match |
 | Server | one Cloudflare Worker (Hono), D1 database, a timer every five minutes |
+| Sign-in | the browser does the slow password rounds, the server keeps only a keyed fingerprint; sessions and links are stored as fingerprints too |
 | Payments | Stripe Checkout, test mode only: the Worker refuses to start with a live key |
 
-Prices, stock and offers are decided by the server. Stock changes only through database triggers that follow the state of an order.
+Prices, stock and offers are decided by the server. Stock changes only through database triggers that follow the state of an order, or through a written stock change by the team.
 
 ```
 app/         pages; app/three is the only place that knows three.js
@@ -49,6 +52,14 @@ npm ci
 npm run setup     # secrets file with made-up values, local database, stock
 npm start         # builds and serves on http://localhost:8787
 ```
+
+Make the first owner, then open the link that the command writes into `CREDENTIALS.md` (never in Git). Everyone else is invited in the panel.
+
+```bash
+OWNER_EMAIL=you@example.com OWNER_NAME="Your name" node tools/first-owner.mjs --local
+```
+
+The server needs two secrets of its own besides Stripe's: `ORDER_TOKEN_SECRET` and `ACCOUNT_SECRET`. `npm run setup` makes both. Changing `ACCOUNT_SECRET` later ends every password and two-step setup.
 
 Put a Stripe **test** key into `.dev.vars` to reach the payment page. All settings are described in `.env.example`.
 

@@ -34,6 +34,8 @@ export interface PaymentGateway {
   create(order: PaymentOrder): Promise<PaymentSession>
   read(sessionId: string): Promise<PaymentSession>
   end(sessionId: string): Promise<PaymentSession>
+  /** Repeating the same refund id never pays back twice. */
+  refund(refund: { id: string; payment: string; amount: number }): Promise<{ id: string; failed: boolean }>
   verify(body: string, signature: string): Promise<{ id: string; type: string; session: PaymentSession | null }>
 }
 
@@ -55,7 +57,9 @@ const tidy = (s: Stripe.Checkout.Session, site: string): PaymentSession => ({
 })
 
 export function stripeGateway(env: Env): PaymentGateway {
+  const near = env.SITE_ENV === 'local' && env.STRIPE_ENDPOINT ? new URL(env.STRIPE_ENDPOINT) : null
   const stripe = new Stripe(env.STRIPE_SECRET_KEY, {
+    ...(near && { protocol: 'http' as const, host: near.hostname, port: near.port }),
     httpClient: Stripe.createFetchHttpClient(),
     timeout: service.stripe.timeoutMs,
     maxNetworkRetries: service.stripe.retries,
@@ -105,6 +109,10 @@ export function stripeGateway(env: Env): PaymentGateway {
     }),
     read: (id) => ask(async () => tidy(await stripe.checkout.sessions.retrieve(id), env.SITE_URL)),
     end: (id) => ask(async () => tidy(await stripe.checkout.sessions.expire(id), env.SITE_URL)),
+    refund: ({ id, payment, amount }) => ask(async () => {
+      const refund = await stripe.refunds.create({ payment_intent: payment, amount, metadata: { app: 'solvane' } }, { idempotencyKey: `solvane-refund-${id}` })
+      return { id: refund.id, failed: refund.status === 'failed' || refund.status === 'canceled' }
+    }),
     async verify(body, signature) {
       const event = await stripe.webhooks.constructEventAsync(body, signature, env.STRIPE_WEBHOOK_SECRET, undefined, cryptoProvider)
       const session = event.type.startsWith('checkout.session.') ? tidy(event.data.object as Stripe.Checkout.Session, env.SITE_URL) : null

@@ -1,20 +1,25 @@
 import type { MetaDescriptor } from 'react-router'
 import type { Language } from '../../content/names'
-import { NAMES } from '../../content/names'
 import { WORDS } from '../../content/ui'
-import type { ProductId } from '../../shared/catalogue'
+import { namesOf } from '../../shared/naming'
 import { HIDDEN, LANGUAGES } from '../../shared/paths'
 
 declare const __SITE_URL__: string
-type Page = 'home' | 'guide' | 'about' | 'privacy' | 'checkout' | 'order' | 'lost'
+type Page = 'home' | 'guide' | 'about' | 'checkout' | 'order' | 'lost' | 'own'
 
-export function pageMeta(language: Language, path: string, page: Page | { product: ProductId }): MetaDescriptor[] {
+export function pageMeta(language: Language, path: string, page: Page | { product: string }): MetaDescriptor[] {
   const words = WORDS[language].meta
   const [title, description] = typeof page === 'string'
     ? words[page] as [string, string]
-    : [words.product(NAMES[language].product[page.product].name, NAMES[language].product[page.product].kind), NAMES[language].product[page.product].line]
+    : [words.product(namesOf(language, page.product).name, namesOf(language, page.product).kind), namesOf(language, page.product).line]
+  return build(language, path, title!, description!, typeof page === 'string' && HIDDEN.includes(page))
+}
+/** For pages that bring their own words. */
+export const plainMeta = (language: Language, path: string, [title, description]: [string, string]) =>
+  build(language, path, title, description, HIDDEN.includes(path.slice(1)))
+
+function build(language: Language, path: string, title: string, description: string, hidden: boolean): MetaDescriptor[] {
   const at = (l: Language) => `${__SITE_URL__}/${l}${path}`
-  const hidden = typeof page === 'string' && HIDDEN.includes(page)
   return [
     { title }, { name: 'description', content: description },
     ...(hidden ? [{ name: 'robots', content: 'noindex' }] : [

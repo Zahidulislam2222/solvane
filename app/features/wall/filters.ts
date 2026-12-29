@@ -1,4 +1,4 @@
-import { LENSES, PRODUCTS, type Light, type Product } from '../../../shared/catalogue'
+import { LENSES, shownProducts, type Light, type Product } from '../../../shared/catalogue'
 import { widthGroup } from '../../../shared/guide'
 
 export type Filters = { light: Light | ''; type: Product['type'] | ''; width: 'narrow' | 'medium' | 'wide' | ''; glasses: boolean }
@@ -14,7 +14,7 @@ export const readFilters = (q: URLSearchParams): Filters => ({
 
 const lensesOf = (p: Product) => (p.builder ? p.builder.lens.map((l) => l.lens) : p.choices!.map((c) => c.lens))
 
-export const applyFilters = (f: Filters) => PRODUCTS.filter((p) =>
+export const applyFilters = (f: Filters) => shownProducts().filter((p) =>
   (!f.type || p.type === f.type) && (!f.glasses || p.overGlasses) && (!f.width || widthGroup(p) === f.width)
   && (!f.light || lensesOf(p).some((id) => LENSES[id].light.includes(f.light as Light))))
 

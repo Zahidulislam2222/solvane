@@ -1,57 +1,51 @@
-import { Hono, type Context } from 'hono'
+import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { routePath } from 'hono/route'
-import type { JWTVerifyGetKey } from 'jose'
 import * as z from 'zod'
-import { PriceError, quote } from '../../shared/pricing'
-import { ADMIN_CSS, adminPage, changeState, ownerOf } from './admin'
-import { checkSetup, emailReady, log, service, shop, type Env } from './env'
+import { productById } from '../../shared/catalogue'
+import { PriceError } from '../../shared/pricing'
+import { account } from './account'
+import { whoIs } from './auth'
+import { checkSetup, log, service, shop, type Env } from './env'
 import { askGuide, type GuideInput } from './guide'
-import { AttemptChanged, AttemptEnded, AttemptPaid, checkout, endSession, orderById, readOrder, settle, shortages, SoldOut, stockOf } from './orders'
+import { limited, read, sendSoon, type App } from './http'
+import { AttemptChanged, AttemptEnded, AttemptPaid, CodeUsedUp, orderById, PriceChanged, settle, SoldOut } from './orders'
 import { PaymentRefused, PaymentUnknown, stripeGateway, type PaymentGateway } from './payment'
+import { sendMail } from './mail'
+import { loadShop } from './rules'
+import { shopRoutes } from './shop-routes'
+import { team } from './team'
 import { notice } from './timer'
 
-type Bindings = { Bindings: Env }
 export type Parts = {
   gateway?: (env: Env) => PaymentGateway
-  accessKeys?: JWTVerifyGetKey
+  postman?: (env: Env, now: number) => Promise<void>
   guide?: (env: Env, input: GuideInput) => ReturnType<typeof askGuide>
 }
 
-const lines = z.array(z.strictObject({
-  product: z.string().max(40),
-  skus: z.array(z.string().max(60)).min(1).max(3),
-  qty: z.int().min(1).max(shop.maxPerLine),
-})).min(1).max(shop.maxLines)
-const mode = z.enum(['pickup', 'delivery'])
 const language = z.enum(['en', 'fr'])
-const postal = z.string().max(12).nullable()
-const quoteInput = z.strictObject({ lines, mode, postal })
-const checkoutInput = z.strictObject({
-  attempt: z.uuid(), lines, mode, postal, language, email: z.email().max(200).nullable(),
-})
 const guideInput = z.strictObject({
   question: z.string().trim().min(2).max(service.guide.questionCharacters),
   earlier: z.array(z.string().max(service.guide.questionCharacters)).max(service.guide.earlierQuestions),
   language,
 })
-const secret = z.string().regex(/^[0-9a-f]{64}$/)
 
 export function createApp(parts: Parts = {}) {
   const gateway = parts.gateway ?? stripeGateway
-  const app = new Hono<Bindings>()
+  const app = new Hono<App>()
 
   app.use('*', async (c, next) => {
     checkSetup(c.env)
     await next()
     c.header('cache-control', c.res.headers.get('cache-control') ?? 'no-store')
     c.header('x-content-type-options', 'nosniff')
-    // Browsers send "Origin: null" from pages without any referrer, and then the owner's buttons would be refused.
-    c.header('referrer-policy', c.req.path.startsWith('/admin') ? 'same-origin' : 'no-referrer')
+    c.header('referrer-policy', 'no-referrer')
     c.header('x-frame-options', 'DENY')
     if (c.env.SITE_ENV !== 'live') c.header('x-robots-tag', 'noindex')
   })
-  app.use('/api/*', bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: 'too-large' }, 413) }))
+  const tooLarge = (maxSize: number) => bodyLimit({ maxSize, onError: (c) => c.json({ error: 'too-large' }, 413) })
+  const [small, photo] = [tooLarge(64 * 1024), tooLarge(shop.ownPhotoBytes)]
+  app.use('/api/*', (c, next) => (c.req.path.startsWith('/api/team/photos/') ? photo : small)(c, next))
 
   // The browser may only write from the shop's own pages. Stripe has its signature instead.
   app.use('*', async (c, next) => {
@@ -61,81 +55,25 @@ export function createApp(parts: Parts = {}) {
     }
     return next()
   })
-
-  const limited = async (c: Context<Bindings>, limit: RateLimit | undefined) => {
-    if (!limit) return false
-    const { success } = await limit.limit({ key: c.req.header('cf-connecting-ip') ?? 'local' })
-    return !success
-  }
-  const read = async <T extends z.ZodType>(c: Context<Bindings>, schema: T): Promise<z.infer<T> | null> => {
-    const parsed = schema.safeParse(await c.req.json().catch(() => null))
-    return parsed.success ? parsed.data : null
-  }
+  // Who asks, and what the owner has set. Health checks and Stripe's messages need neither.
+  app.use('*', async (c, next) => {
+    if (c.req.path !== '/api/health' && c.req.path !== '/api/stripe') {
+      const [me, shopNow] = await Promise.all([whoIs(c.env, c.req.raw, Date.now()), loadShop(c.env.DB)])
+      c.set('me', me)
+      c.set('rules', shopNow.rules)
+      c.set('rulesVersion', shopNow.version)
+    }
+    c.set('pay', gateway(c.env))
+    c.set('postman', parts.postman ?? sendMail)
+    return next()
+  })
 
   app.get('/api/health', async (c) => {
     const row = await c.env.DB.prepare('SELECT COUNT(*) AS n FROM stock').first<{ n: number }>()
     return row?.n ? c.json({ ok: true }) : c.json({ ok: false }, 503)
   })
 
-  /** What the page needs to know once: stock, and which extras are switched on. Exact counts stay private. */
-  app.get('/api/shop', async (c) => {
-    const stock = await stockOf(c.env.DB)
-    c.header('cache-control', 'public, max-age=20')
-    return c.json({
-      stock: Object.fromEntries([...stock].map(([sku, n]) => [sku, Math.min(n, shop.maxPerLine)])),
-      email: emailReady(c.env),
-      guide: Boolean(c.env.ANTHROPIC_API_KEY),
-    })
-  })
-
-  app.post('/api/quote', async (c) => {
-    if (await limited(c, c.env.LIMIT_READ)) return c.json({ error: 'slow-down' }, 429)
-    const input = await read(c, quoteInput)
-    if (!input) return c.json({ error: 'line' }, 400)
-    const price = quote(input.lines, input.mode, input.postal)
-    return c.json({ ...price, short: await shortages(c.env.DB, price.lines) })
-  })
-
-  app.post('/api/checkout', async (c) => {
-    if (await limited(c, c.env.LIMIT_CHECKOUT)) return c.json({ error: 'slow-down' }, 429)
-    const input = await read(c, checkoutInput)
-    if (!input) return c.json({ error: 'line' }, 400)
-    const order = await checkout(c.env.DB, gateway(c.env), c.env.ORDER_TOKEN_SECRET, { ...input, email: emailReady(c.env) ? input.email : null })
-    return c.json(order)
-  })
-
-  const keyOf = (c: Context<Bindings>) => {
-    const id = z.uuid().safeParse(c.req.param('id'))
-    const key = secret.safeParse(c.req.header('authorization')?.replace(/^Bearer /, ''))
-    return id.success && key.success ? { id: id.data, key: key.data } : null
-  }
-
-  app.get('/api/orders/:id', async (c) => {
-    if (await limited(c, c.env.LIMIT_READ)) return c.json({ error: 'slow-down' }, 429)
-    const link = keyOf(c)
-    const found = link && await readOrder(c.env.DB, gateway(c.env), c.env.ORDER_TOKEN_SECRET, link.id, link.key)
-    if (!found) return c.json({ error: 'not-found' }, 404)
-    const { order: o, lines: rows, email } = found
-    return c.json({
-      number: o.number, state: o.state, created: o.created_at, mode: o.mode, area: o.postal_area, language: o.language, email,
-      subtotal: o.subtotal, discount: o.discount, delivery: o.delivery, taxes: JSON.parse(o.taxes) as unknown, total: o.total, deleted: o.delete_after,
-      lines: rows.map((l) => ({ product: l.product_id, skus: l.choice.split(','), qty: l.qty, unit: l.unit_price })),
-    })
-  })
-
-  /** The visitor came back without paying and changed the cart: give the held stock back now, not in 45 minutes. */
-  app.post('/api/orders/:id/release', async (c) => {
-    if (await limited(c, c.env.LIMIT_READ)) return c.json({ error: 'slow-down' }, 429)
-    const link = keyOf(c)
-    const pay = gateway(c.env)
-    const found = link && await readOrder(c.env.DB, pay, c.env.ORDER_TOKEN_SECRET, link.id, link.key)
-    if (!found) return c.json({ error: 'not-found' }, 404)
-    const { order } = found
-    if (order.state === 'waiting' && order.stripe_session_id) {
-      await settle(c.env.DB, order, await endSession(pay, order.stripe_session_id), Date.now())
-    }
-    return c.json({ state: (await orderById(c.env.DB, order.id))?.state })
-  })
+  app.get('/admin', (c) => c.redirect('/staff', 302))
 
   app.post('/api/stripe', async (c) => {
     const signature = c.req.header('stripe-signature')
@@ -144,7 +82,7 @@ export function createApp(parts: Parts = {}) {
     const now = Date.now()
     let event: Awaited<ReturnType<PaymentGateway['verify']>>
     try {
-      event = await gateway(c.env).verify(await c.req.text(), signature)
+      event = await c.get('pay').verify(await c.req.text(), signature)
     } catch {
       return c.json({ error: 'signature' }, 400)
     }
@@ -163,11 +101,13 @@ export function createApp(parts: Parts = {}) {
       return c.json({ ok: true })
     }
     const result = await settle(db, order, event.session!, now, [done('applied')])
+    // The confirmation goes out now. Waiting for the timer could take a quarter of an hour.
+    if (result === 'paid') sendSoon(c)
     return c.json({ ok: true, result })
   })
 
   app.post('/api/guide', async (c) => {
-    if (await limited(c, c.env.LIMIT_GUIDE)) return c.json({ error: 'slow-down' }, 429)
+    if (await limited(c, c.env.LIMIT_GUIDE, 'guide')) return c.json({ error: 'slow-down' }, 429)
     const input = await read(c, guideInput)
     if (!input) return c.json({ error: 'question' }, 400)
     const work = (parts.guide ?? askGuide)(c.env, input)
@@ -181,33 +121,30 @@ export function createApp(parts: Parts = {}) {
   app.post('/api/count/:reason', async (c) => {
     const reason = c.req.param('reason')
     if (!service.failureReasons.includes(reason)) return c.json({ error: 'not-found' }, 404)
-    if (await limited(c, c.env.LIMIT_READ)) return c.json({ error: 'slow-down' }, 429)
+    if (await limited(c, c.env.LIMIT_READ, 'count')) return c.json({ error: 'slow-down' }, 429)
     await c.env.DB.prepare('INSERT INTO counter (day, name, value) VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET value = value + 1')
       .bind(new Date().toISOString().slice(0, 10), `3d-${reason}`).run()
     return c.body(null, 204)
   })
 
-  // The owner's order list. Without Cloudflare Access it does not exist.
-  app.use('/admin/*', async (c, next) => {
-    if (!(await ownerOf(c.env, c.req.raw, parts.accessKeys))) return c.text('Not found', 404)
-    c.header('content-security-policy', "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
-    return next()
-  })
-  app.get('/admin', async (c) => {
-    const before = Number(c.req.query('before'))
-    return c.html(adminPage(c.env, '', Number.isSafeInteger(before) && before > 0 ? before : undefined))
-  })
-  app.get('/admin/style.css', (c) => c.body(ADMIN_CSS, 200, { 'content-type': 'text/css' }))
-  app.post('/admin/orders/:id', async (c) => {
-    const form = await c.req.formData()
-    const ok = await changeState(c.env.DB, c.req.param('id'), String(form.get('from')), String(form.get('to')))
-    return c.html(adminPage(c.env, ok ? 'Saved.' : 'Nothing was changed: the order had already moved on. This is its current state.'), ok ? 200 : 409)
+  app.route('/api/account', account)
+  app.route('/api/team', team)
+  app.route('/api', shopRoutes)
+
+  /** Products added in the panel have no page of their own in the build. They share one, which reads the address. */
+  app.get('/:lang{en|fr}/products/:id{x-[a-z0-9-]+}', async (c) => {
+    if (!c.env.ASSETS) return c.notFound()
+    const page = await c.env.ASSETS.fetch(new URL(`/${c.req.param('lang')}/products/own`, c.env.SITE_URL))
+    const found = productById(c.req.param('id'))
+    return new Response(page.body, { status: found ? page.status : 404, headers: page.headers })
   })
 
   app.notFound((c) => c.json({ error: 'not-found' }, 404))
   app.onError((error, c) => {
     if (error instanceof PriceError) return c.json({ error: error.code }, 422)
     if (error instanceof SoldOut) return c.json({ error: 'sold-out', skus: error.skus }, 409)
+    if (error instanceof PriceChanged) return c.json({ error: 'price-changed' }, 409)
+    if (error instanceof CodeUsedUp) return c.json({ error: 'code' }, 409)
     if (error instanceof AttemptPaid) return c.json({ error: 'attempt-paid', order: error.order }, 409)
     if (error instanceof AttemptEnded) return c.json({ error: 'attempt-ended' }, 409)
     if (error instanceof AttemptChanged) return c.json({ error: 'attempt-changed' }, 409)

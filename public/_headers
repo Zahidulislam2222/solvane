@@ -13,3 +13,17 @@
   Cache-Control: public, max-age=3600, stale-while-revalidate=31536000
 /models/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=31536000
+# "no-transform": Cloudflare may not write anything into the pages. Otherwise a domain with its visitor statistics
+# switched on gets a counting script in every page, and the privacy page promises that there is none.
+/en
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/en/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/fr
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/fr/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/staff
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
+/staff/*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

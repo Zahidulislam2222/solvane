@@ -3,6 +3,11 @@ import sharp from 'sharp'
 
 export const LANGUAGES = ['en', 'fr'] as const
 export const card = (page: Page, id: string) => page.locator(`[data-product="${id}"]`)
+/** Name and address of the person, which every order needs. */
+export async function fillWho(page: Page) {
+  await page.locator('#name').fill('Test Person')
+  await page.locator('#email').fill('test@example.com')
+}
 export const stage = (page: Page) => page.locator('.stage-view')
 
 /** Collects everything that must never happen quietly: script errors, blocked content, requests to other sites. */

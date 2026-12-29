@@ -1,11 +1,11 @@
-import { LENSES, PRODUCTS, resolveSelection, sizeOf, type Light, type Product, type ProductId, type Selection, type Use } from './catalogue'
+import { LENSES, resolveSelection, shownProducts, sizeOf, type Light, type Product, type Selection, type Use } from './catalogue'
 import guide from '../catalogue/guide.json'
 
 /** The free guide: four answers in, up to three products out. Only catalogue facts, no outside service. */
 export type GuideAnswers = { use: Use; light: Light | 'any'; width: 'narrow' | 'medium' | 'wide' | 'unknown'; overGlasses: boolean }
 export type GuideReason = 'use' | 'light' | 'width' | 'glasses'
 /** `close`: everything fits except the width, which is one step off. It is shown apart and never counted as a fit. */
-export type GuideResult = { product: ProductId; skus: Selection; reasons: GuideReason[]; close: boolean }
+export type GuideResult = { product: string; skus: Selection; reasons: GuideReason[]; close: boolean }
 
 function selections(product: Product): Selection[] {
   if (product.builder) {
@@ -23,7 +23,7 @@ export function widthGroup(product: Product): 'narrow' | 'medium' | 'wide' {
 
 export function recommend(answers: GuideAnswers): GuideResult[] {
   const found: (GuideResult & { score: number })[] = []
-  for (const product of PRODUCTS) {
+  for (const product of shownProducts()) {
     if (!product.uses.includes(answers.use)) continue
     if (answers.overGlasses && !product.overGlasses) continue
     const reasons: GuideReason[] = ['use']

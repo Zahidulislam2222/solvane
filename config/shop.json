@@ -21,7 +21,22 @@
   },
   "session": { "holdMinutes": 35, "checkAfterMinutes": 45 },
   "stockNote": 3,
+  "lowStock": 5,
+  "returnDays": 14,
+  "smallestTotal": 100,
+  "ownPhotoWidths": [800, 1400],
+  "ownPhotoBytes": 1000000,
+  "ownPhotosMost": 600,
+  "ownPhotoPartBytes": 45000,
+  "ownColours": 8,
+  "pickup": {
+    "en": "Pickup point in Montreal. We tell you when your order is ready.",
+    "fr": "Point de retrait à Montréal. Nous vous avisons quand la commande est prête."
+  },
   "personalDataDays": 30,
-  "emailsPerDay": 50,
+  "emailsPerDay": 90,
+  "emailsPerDayAnyone": 30,
+  "emailsPerDayChanges": 20,
+  "emailsPerDayResets": 25,
   "emailTries": 5
 }

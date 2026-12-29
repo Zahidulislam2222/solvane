@@ -34,6 +34,25 @@ test('all 48 goggles: picture, 3D and price agree (A25, A26)', async ({ page }) 
   console.log(`worst of 48: ${(worst * 100).toFixed(3)}% of the pixels differ`)
 })
 
+test('parts picked in quick succession all stay picked', async ({ page }) => {
+  await page.goto('/en/products/fulmar')
+  await page.waitForSelector('html[data-ready]')
+  const lost = await page.evaluate(async () => {
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+    const inputs = (name: string) => [...[...document.querySelectorAll('fieldset')].find((f) => f.querySelector('legend')?.textContent?.startsWith(name))!.querySelectorAll('input')]
+    const bad: string[] = []
+    // The pause between two picks goes from nothing to longer than the address needs to follow.
+    for (let i = 0; i < 90; i++) {
+      const want = [inputs('Lens')[i % 4]!, inputs('Frame')[i % 3]!, inputs('Strap')[(i % 2) * 3]!]
+      for (const input of want) { input.click(); await wait((i % 30) / 2) }
+      for (let t = 0; t < 12; t++) { if (!want.every((w) => w.checked)) { bad.push(`round ${i}, ${t}`); break } await wait(8) }
+      await wait(60)
+    }
+    return bad
+  })
+  expect(lost).toEqual([])
+})
+
 test('a choice changes picture, price, lens facts and address, by keyboard, and says the new price once (A25, A28, A29)', async ({ page }) => {
   await page.goto('/en/products/fulmar')
   await page.waitForSelector('html[data-ready]')

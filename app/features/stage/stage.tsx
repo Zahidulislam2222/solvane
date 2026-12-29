@@ -16,9 +16,35 @@ const HINT = 'solvane-turn-hint'
  * The opened product: a photo first, the turning model as soon as it was really drawn.
  * `auto` is true when the visitor opened a frame. On a page opened by its address, 3D waits for the button.
  */
-export function Stage({ product, skus, auto, arrived, flight, placeholder }: {
-  product: Product; skus: Selection; auto: boolean; arrived: boolean; flight: Ref<HTMLDivElement>; placeholder: string[]
-}) {
+export function Stage(props: StageProps) {
+  // Products added in the panel have photos and no 3D model.
+  return MODELS[props.product.id] ? <TurningStage {...props} /> : <PhotoStage {...props} />
+}
+type StageProps = { product: Product; skus: Selection; auto: boolean; arrived: boolean; flight: Ref<HTMLDivElement>; placeholder: string[] }
+
+function PhotoStage({ product, skus, flight }: StageProps) {
+  const { language, words } = useShop()
+  const t = words.stage
+  const [index, setIndex] = useState('0')
+  const count = product.choices?.find((c) => c.sku === skus[0])?.own?.photos.length ?? 1
+  const [name, choice] = [productName(language, product.id), choiceName(language, product.id, skus)]
+  useEffect(() => setIndex('0'), [skus])
+  return (
+    <div className="stage" role="group" aria-label={t.group(name)}>
+      <div className="stage-view" data-state="photo"><div className="flight" ref={flight}><span className="shadow" aria-hidden="true" />
+        <div className="stage-photo"><Photo skus={skus} angle={index} alt={t.photoOf(name, choice, words.product.photo(Number(index) + 1))} sizes={STAGE_SIZES} eager /></div></div></div>
+      {count > 1 && (
+        <ul className="stage-angles">
+          {Array.from({ length: count }, (_, i) => (
+            <li key={i}><button type="button" aria-pressed={index === String(i)} onClick={() => setIndex(String(i))}><Photo skus={skus} angle={String(i)} alt="" sizes="6rem" /><span>{words.product.photo(i + 1)}</span></button></li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function TurningStage({ product, skus, auto, arrived, flight, placeholder }: StageProps) {
   const { language, words } = useShop()
   const t = words.stage
   const host = useRef<HTMLDivElement>(null)
@@ -32,7 +58,7 @@ export function Stage({ product, skus, auto, arrived, flight, placeholder }: {
   const [angle, setAngle] = useState('start')
   const [hint, setHint] = useState(false)
   const [sharp, setSharp] = useState(false)
-  const model = MODELS[product.id].file
+  const model = MODELS[product.id]!.file
   const angles = product.builder ? settings.builderAngles : Object.keys(settings.angles)
   const name = productName(language, product.id)
   const choice = choiceName(language, product.id, skus)

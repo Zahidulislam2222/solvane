@@ -1,4 +1,4 @@
-import { cleanPostal, quote, type Line, type Mode, type Quote } from '../../shared/pricing'
+import { cleanPostal, quote, type Code, type Line, type Mode, type Quote } from '../../shared/pricing'
 import { orderNumber, orderToken, sha256 } from './crypto'
 import { DAY, log, MINUTE, service, shop } from './env'
 import { PaymentRefused, type PaymentGateway, type PaymentOrder, type PaymentSession } from './payment'
@@ -10,6 +10,10 @@ export type OrderRow = {
   session_expires_at: number; mode: Mode; postal_area: string | null; language: 'en' | 'fr'
   stripe_session_id: string | null; payment_id: string | null; owner_note: string | null
   created_at: number; paid_at: number | null; hold_until: number; checked_at: number | null; holds_stock: 0 | 1; delete_after: number
+  account_id: string | null; name: string | null; email: string | null; phone: string | null
+  street: string | null; unit: string | null; city: string | null; postal: string | null
+  code: string | null; code_discount: number
+  prepared_at: number | null; sent_at: number | null; carrier: string | null; tracking: string | null; closed_at: number | null
 }
 export type LineRow = { line_no: number; product_id: string; choice: string; qty: number; unit_price: number }
 
@@ -20,6 +24,9 @@ export class SoldOut extends Error {
     this.skus = skus
   }
 }
+/** The price changed while the visitor was reading the page. They have to see the new one first. */
+export class PriceChanged extends Error {}
+export class CodeUsedUp extends Error {}
 export class AttemptEnded extends Error {}
 export class AttemptChanged extends Error {}
 /** This try was paid already. The answer is the order itself, never a second payment. */
@@ -32,8 +39,12 @@ export class AttemptPaid extends Error {
 }
 const PAID: State[] = ['paid', 'prepared', 'closed', 'needs_owner']
 
+export type Contact = { name: string; email: string; phone: string | null; street: string | null; unit: string | null; city: string | null }
 export type CheckoutInput = {
-  attempt: string; lines: Line[]; mode: Mode; postal: string | null; email: string | null; language: 'en' | 'fr'
+  attempt: string; lines: Line[]; mode: Mode; postal: string | null; language: 'en' | 'fr'
+  contact: Contact; account: string | null; code: Code | null
+  /** The total on the visitor's screen. */
+  seen: number
 }
 
 const ORDER = 'SELECT * FROM orders WHERE'
@@ -60,12 +71,13 @@ export async function shortages(db: D1Database, lines: { skus: string[]; qty: nu
   return [...need].filter(([sku, count]) => count > (have.get(sku) ?? 0)).map(([sku]) => sku)
 }
 
-const messageOf = (error: unknown) => {
+export const messageOf = (error: unknown) => {
   let text = ''
   for (let e = error; e instanceof Error; e = e.cause) text += ` ${e.message}`
   return text
 }
 const isStockError = (error: unknown) => /out of stock|FOREIGN KEY|CHECK constraint failed: .*available/i.test(messageOf(error))
+const isCodeError = (error: unknown) => /code used up/i.test(messageOf(error))
 const isRepeat = (error: unknown) => /UNIQUE constraint failed: orders\.attempt_id/i.test(messageOf(error))
 
 export function paymentOrder(order: OrderRow, token: string): PaymentOrder {
@@ -75,16 +87,17 @@ export function paymentOrder(order: OrderRow, token: string): PaymentOrder {
   }
 }
 
-/** Only the first three characters of the postal code: enough for the delivery fee, too few to find a house. */
+/** The first three characters decide about the fee and stay visible on the order page. The full code is part of the address. */
 const areaOf = (input: CheckoutInput) => (input.mode === 'delivery' ? cleanPostal(input.postal!)!.slice(0, 3) : null)
 
 /** Makes the order, takes the stock and opens the payment page. The same attempt always gives the same order. */
 export async function checkout(db: D1Database, pay: PaymentGateway, secret: string, input: CheckoutInput, now = Date.now()) {
-  const price = quote(input.lines, input.mode, input.postal)
+  const price = quote(input.lines, input.mode, input.postal, input.code)
   // Only the stored part of the postal code goes in: a full one could be found again by trying all of them.
-  const requestHash = await sha256(JSON.stringify([price.lines.map((l) => [l.product, l.skus, l.qty]), input.mode, areaOf(input), input.language]))
+  const requestHash = await sha256(JSON.stringify([price.lines.map((l) => [l.product, l.skus, l.qty]), input.mode, areaOf(input), input.language, input.code?.code ?? null]))
   let order = await orderByAttempt(db, input.attempt)
   if (!order) {
+    if (price.total !== input.seen) throw new PriceChanged()
     try {
       order = await insertOrder(db, secret, input, price, requestHash, now)
     } catch (error) {
@@ -92,6 +105,7 @@ export async function checkout(db: D1Database, pay: PaymentGateway, secret: stri
         const skus = await shortages(db, price.lines)
         throw new SoldOut(skus.length ? skus : price.lines.flatMap((l) => l.skus))
       }
+      if (isCodeError(error)) throw new CodeUsedUp()
       if (!isRepeat(error)) throw error
       order = await orderByAttempt(db, input.attempt)
     }
@@ -99,7 +113,8 @@ export async function checkout(db: D1Database, pay: PaymentGateway, secret: stri
   if (!order) throw new Error('order vanished')
   const token = await orderToken(secret, order.id)
   if (PAID.includes(order.state)) throw new AttemptPaid({ id: order.id, key: token })
-  if (order.request_hash !== requestHash) throw new AttemptChanged()
+  // An order keeps its price. When the shop's price moved in the meantime, a new try starts and shows the new one.
+  if (order.request_hash !== requestHash || order.total !== input.seen) throw new AttemptChanged()
   if (order.state !== 'waiting') throw new AttemptEnded()
   if (order.session_expires_at <= now) {
     // Its time is over, but it may have been paid in the last minute. Ask before anyone pays a second time.
@@ -107,7 +122,7 @@ export async function checkout(db: D1Database, pay: PaymentGateway, secret: stri
     const { state } = (await orderById(db, order.id))!
     throw PAID.includes(state) ? new AttemptPaid({ id: order.id, key: token }) : new AttemptEnded()
   }
-  await setEmail(db, order, input)
+  await setContact(db, order, input)
   let session: PaymentSession
   try {
     session = order.stripe_session_id ? await pay.read(order.stripe_session_id) : await pay.create(paymentOrder(order, token))
@@ -135,14 +150,12 @@ export async function endSession(pay: PaymentGateway, id: string): Promise<Payme
   })
 }
 
-/** The visitor may come back and correct the address, add one or take it away. Only until the payment. */
-function setEmail(db: D1Database, order: OrderRow, input: CheckoutInput) {
-  const waiting = "(SELECT state FROM orders WHERE id = ?1) = 'waiting'"
-  return (input.email
-    ? db.prepare(`INSERT INTO email_job (order_id, address, language, state, next_try_at, delete_after) SELECT ?1, ?2, ?3, 'held', ?4, ?5 WHERE ${waiting}
-        ON CONFLICT (order_id) DO UPDATE SET address = excluded.address WHERE state = 'held'`)
-      .bind(order.id, input.email, order.language, order.created_at, order.delete_after)
-    : db.prepare(`DELETE FROM email_job WHERE order_id = ?1 AND state = 'held' AND ${waiting}`).bind(order.id)).run()
+/** The visitor may come back and correct the name or address. Only until the payment. */
+function setContact(db: D1Database, order: OrderRow, { contact: c, mode, postal, account }: CheckoutInput) {
+  const home = mode === 'delivery'
+  return db.prepare(`UPDATE orders SET name = ?, email = ?, phone = ?, street = ?, unit = ?, city = ?, postal = ?, account_id = COALESCE(?, account_id)
+      WHERE id = ? AND state = 'waiting'`)
+    .bind(c.name, c.email, c.phone, home ? c.street : null, home ? c.unit : null, home ? c.city : null, home ? cleanPostal(postal!) : null, account, order.id).run()
 }
 
 export const saveSession = (db: D1Database, id: string, session: string) =>
@@ -155,21 +168,17 @@ async function insertOrder(db: D1Database, secret: string, input: CheckoutInput,
   const area = areaOf(input)
   const statements = [
     db.prepare(`INSERT INTO orders (id, number, attempt_id, request_hash, view_token_hash, state, currency, subtotal, discount, delivery, tax, taxes, total,
-        session_expires_at, mode, postal_area, language, created_at, hold_until, delete_after)
-      VALUES (?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        session_expires_at, mode, postal_area, language, created_at, hold_until, delete_after, code, code_discount)
+      VALUES (?, ?, ?, ?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(id, orderNumber(), input.attempt, requestHash, tokenHash, shop.currency, price.subtotal, price.discount, price.delivery, price.tax,
         JSON.stringify(price.taxes), price.total, now + shop.session.holdMinutes * MINUTE, input.mode, area, input.language, now,
-        now + shop.session.checkAfterMinutes * MINUTE, deleteAfter),
+        now + shop.session.checkAfterMinutes * MINUTE, deleteAfter, price.codeDiscount ? input.code!.code : null, price.codeDiscount),
     ...price.lines.flatMap((line, i) => [
       db.prepare('INSERT INTO order_line (order_id, line_no, product_id, choice, qty, unit_price) VALUES (?, ?, ?, ?, ?, ?)')
         .bind(id, i + 1, line.product, line.skus.join(), line.qty, line.unit),
       ...line.skus.map((sku) => db.prepare('INSERT INTO order_line_part (order_id, line_no, sku_id) VALUES (?, ?, ?)').bind(id, i + 1, sku)),
     ]),
     db.prepare("UPDATE orders SET state = 'waiting' WHERE id = ? AND state = 'new'").bind(id),
-    ...(input.email
-      ? [db.prepare("INSERT INTO email_job (order_id, address, language, state, next_try_at, delete_after) VALUES (?, ?, ?, 'held', ?, ?)")
-        .bind(id, input.email, input.language, now, deleteAfter)]
-      : []),
   ]
   await db.batch(statements)
   return orderById(db, id)
@@ -179,7 +188,6 @@ async function insertOrder(db: D1Database, secret: string, input: CheckoutInput,
 export async function expire(db: D1Database, id: string, extra: D1PreparedStatement[] = []) {
   const [changed] = await db.batch<{ id: string }>([
     db.prepare("UPDATE orders SET state = 'expired' WHERE id = ? AND state = 'waiting' RETURNING id").bind(id),
-    db.prepare("DELETE FROM email_job WHERE order_id = ? AND state = 'held' AND (SELECT state FROM orders WHERE id = ?) = 'expired'").bind(id, id),
     ...extra,
   ])
   return changed!.results.length > 0
@@ -201,8 +209,9 @@ export async function settle(db: D1Database, order: OrderRow, session: PaymentSe
   const pay = () => db.batch<{ id: string }>([
     db.prepare("UPDATE orders SET state = 'paid', paid_at = ?, payment_id = ? WHERE id = ? AND state IN ('waiting', 'expired') RETURNING id")
       .bind(now, session.paymentId, order.id),
-    db.prepare("UPDATE email_job SET state = 'waiting', next_try_at = ? WHERE order_id = ? AND state = 'held' AND (SELECT state FROM orders WHERE id = ?) = 'paid'")
-      .bind(now, order.id, order.id),
+    // Written together with the payment, so no paid order is without its confirmation.
+    db.prepare(`INSERT OR IGNORE INTO mail (dedupe, kind, address, language, order_id, state, next_try_at, created_at)
+      SELECT 'paid:' || id, 'paid', email, language, id, 'waiting', ?1, ?1 FROM orders WHERE id = ?2 AND state = 'paid' AND email IS NOT NULL`).bind(now, order.id),
     ...done,
   ])
   try {
@@ -254,7 +263,7 @@ export async function readOrder(db: D1Database, pay: PaymentGateway, secret: str
   }
   const [order, lines, email] = await Promise.all([
     orderById(db, id), linesOf(db, id),
-    db.prepare('SELECT state FROM email_job WHERE order_id = ?').bind(id).first<{ state: string }>(),
+    db.prepare('SELECT state FROM mail WHERE dedupe = ?').bind(`paid:${id}`).first<{ state: string }>(),
   ])
   if (!order) return null
   return { order, lines, email: email?.state ?? null }
