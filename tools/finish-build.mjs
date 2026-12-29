@@ -8,9 +8,12 @@ const site = (process.env.SITE_URL ?? 'http://localhost:8787').replace(/\/$/, ''
 const env = process.env.SITE_ENV ?? 'local'
 const pages = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.html')).map((f) => f.replaceAll('\\', '/'))
 
+// Pages are served as plain files, also at the unencrypted address, so each one moves to the encrypted address by itself. Not on this computer.
+const toHttps = site.startsWith('https:') ? "<script>if(location.protocol==='http:')location.replace('https:'+location.href.slice(5))</script>" : ''
+
 for (const page of pages) {
   const file = path.join(root, page)
-  let html = readFileSync(file, 'utf8')
+  let html = readFileSync(file, 'utf8').replace(/<meta charset="utf-8"\/?>/i, (m) => `${m}${toHttps}`)
   // Each page allows exactly its own small scripts, by fingerprint. Nothing else can run.
   const hashes = [...html.matchAll(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g)]
     .map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`)

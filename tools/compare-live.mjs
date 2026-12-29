@@ -25,5 +25,10 @@ const closed = readFileSync(path.join(root, 'robots.txt'), 'utf8').includes('Dis
 const page = await fetch(`${site}/en`)
 if (closed !== (page.headers.get('x-robots-tag') === 'noindex')) different.push('header X-Robots-Tag')
 for (const name of ['x-frame-options', 'x-content-type-options', 'strict-transport-security']) if (!page.headers.get(name)) different.push(`header ${name}`)
+const plain = await (await fetch(`${site.replace('https:', 'http:')}/en`)).text()
+if (site.startsWith('https:') && !plain.includes("location.replace('https:'")) different.push('unencrypted pages stay unencrypted')
+// Asked like a browser, because Cloudflare adds its counting script only for browsers.
+const asBrowser = { headers: { accept: 'text/html', 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36' } }
+for (const place of ['en', 'fr/products/tern', 'staff']) if ((await (await fetch(`${site}/${place}`, asBrowser)).text()).includes('cloudflareinsights')) different.push(`${place}: a counting script was added`)
 console.log(`${files.length - different.length} of ${files.length} files are identical`)
 if (different.length) { console.log(different.join('\n')); process.exit(1) }
