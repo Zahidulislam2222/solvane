@@ -1,0 +1,10 @@
+{
+  "maxBytes": 300000,
+  "maxTriangles": 60000,
+  "output": "public/models",
+  "parts": {
+    "acetate": ["frame", "lens", "metal"],
+    "metal": ["frame", "lens", "tips", "pads"],
+    "goggle": ["frame", "lens", "strap", "foam", "vents", "hardware"]
+  }
+}

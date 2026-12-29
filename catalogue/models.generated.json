@@ -1,0 +1,32 @@
+{
+  "brant": {
+    "file": "/models/brant-d23fa841e4.glb",
+    "bytes": 154216,
+    "triangles": 23612
+  },
+  "fulmar": {
+    "file": "/models/fulmar-9fce3f8c64.glb",
+    "bytes": 261980,
+    "triangles": 40796
+  },
+  "merlin": {
+    "file": "/models/merlin-e6701bf783.glb",
+    "bytes": 253336,
+    "triangles": 39616
+  },
+  "plover": {
+    "file": "/models/plover-bd71357344.glb",
+    "bytes": 145748,
+    "triangles": 22244
+  },
+  "tern": {
+    "file": "/models/tern-47b1bf2bfb.glb",
+    "bytes": 118400,
+    "triangles": 16960
+  },
+  "wren": {
+    "file": "/models/wren-edcf07b929.glb",
+    "bytes": 110440,
+    "triangles": 15868
+  }
+}

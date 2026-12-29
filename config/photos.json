@@ -1,0 +1,12 @@
+{
+  "widths": [480, 800, 1400],
+  "quality": 82,
+  "supersample": 2,
+  "output": "public/photos",
+  "layers": {
+    "strap": ["strap", "hardware"],
+    "frame": ["frame", "foam", "vents"],
+    "lens": ["lens"]
+  },
+  "seamLimit": { "pixelDifference": 48, "share": 0.0015 }
+}

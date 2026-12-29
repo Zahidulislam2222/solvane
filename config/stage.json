@@ -1,0 +1,58 @@
+{
+  "fieldOfView": 20,
+  "aspect": 1.4,
+  "margin": 1.04,
+  "exposure": 1.0,
+  "start": {
+    "yaw": -34,
+    "pitch": 12
+  },
+  "angles": {
+    "start": {
+      "yaw": -34,
+      "pitch": 12
+    },
+    "front": {
+      "yaw": 0,
+      "pitch": 4
+    },
+    "other": {
+      "yaw": 42,
+      "pitch": 10
+    },
+    "side": {
+      "yaw": -90,
+      "pitch": 3
+    },
+    "back": {
+      "yaw": 155,
+      "pitch": 14
+    },
+    "above": {
+      "yaw": -20,
+      "pitch": 25
+    }
+  },
+  "builderAngles": [
+    "start",
+    "front",
+    "side"
+  ],
+  "pitchRange": [
+    -13,
+    25
+  ],
+  "keyStep": 15,
+  "buttonStep": 45,
+  "dragDegreesPerWidth": 300,
+  "hintTurn": 14,
+  "pixelRatios": [
+    2,
+    1.5,
+    1
+  ],
+  "slowFrameMs": 30,
+  "slowFrames": 12,
+  "loadTimeoutMs": 8000,
+  "idleDisposeMs": 60000
+}

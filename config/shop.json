@@ -1,0 +1,27 @@
+{
+  "currency": "cad",
+  "languages": ["en", "fr"],
+  "defaultLanguage": "en",
+  "maxPerLine": 10,
+  "maxLines": 20,
+  "cartDays": 30,
+  "attemptHours": 24,
+  "offer": { "type": "sunglasses", "count": 2, "price": 23900 },
+  "taxes": [
+    { "id": "gst", "rate": 0.05 },
+    { "id": "qst", "rate": 0.09975 }
+  ],
+  "delivery": {
+    "zones": [
+      { "id": "montreal", "prefixes": ["H"], "fee": 700 },
+      { "id": "near", "prefixes": ["J3", "J4", "J5", "J6", "J7"], "fee": 1100 },
+      { "id": "quebec", "prefixes": ["G", "J"], "fee": 1600 }
+    ],
+    "freeFrom": 30000
+  },
+  "session": { "holdMinutes": 35, "checkAfterMinutes": 45 },
+  "stockNote": 3,
+  "personalDataDays": 30,
+  "emailsPerDay": 50,
+  "emailTries": 5
+}

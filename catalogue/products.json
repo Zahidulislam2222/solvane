@@ -1,0 +1,63 @@
+[
+  {
+    "id": "brant", "type": "sunglasses", "price": 12900, "overGlasses": false, "uses": ["everyday", "driving"],
+    "choices": [
+      { "sku": "brant-tortoise", "lens": "brown-fade", "look": { "frame": "tortoise", "metal": "gold" } },
+      { "sku": "brant-ink", "lens": "grey", "look": { "frame": "ink", "metal": "silver" } },
+      { "sku": "brant-fog", "lens": "green", "look": { "frame": "fog", "metal": "silver" } }
+    ]
+  },
+  {
+    "id": "tern", "type": "sunglasses", "price": 14900, "overGlasses": false, "uses": ["driving", "everyday"],
+    "choices": [
+      { "sku": "tern-gold", "lens": "green", "look": { "frame": "gold", "tips": "tip-tortoise", "pads": "clear-pad" } },
+      { "sku": "tern-gunmetal", "lens": "blue-mirror", "look": { "frame": "gunmetal", "tips": "tip-ink", "pads": "clear-pad" } }
+    ]
+  },
+  {
+    "id": "fulmar", "type": "goggles", "price": 16900, "overGlasses": true, "uses": ["snow"],
+    "fixed": { "foam": "foam", "vents": "vent", "hardware": "hardware" },
+    "builder": {
+      "lens": [
+        { "sku": "fulmar-lens-ember", "lens": "ember", "extra": 0 },
+        { "sku": "fulmar-lens-glacier", "lens": "glacier", "extra": 1500 },
+        { "sku": "fulmar-lens-moss", "lens": "moss", "extra": 1500 },
+        { "sku": "fulmar-lens-dawn", "lens": "dawn", "extra": 2500 }
+      ],
+      "frame": [
+        { "sku": "fulmar-frame-chalk", "finish": "matte-chalk", "extra": 0 },
+        { "sku": "fulmar-frame-ink", "finish": "matte-ink", "extra": 0 },
+        { "sku": "fulmar-frame-pine", "finish": "matte-pine", "extra": 1000 }
+      ],
+      "strap": [
+        { "sku": "fulmar-strap-ink", "finish": "strap-ink", "extra": 0 },
+        { "sku": "fulmar-strap-chalk", "finish": "strap-chalk", "extra": 0 },
+        { "sku": "fulmar-strap-ochre", "finish": "strap-ochre", "extra": 500 },
+        { "sku": "fulmar-strap-brick", "finish": "strap-brick", "extra": 500 }
+      ]
+    }
+  },
+  {
+    "id": "wren", "type": "sunglasses", "price": 13900, "overGlasses": false, "uses": ["everyday"],
+    "choices": [
+      { "sku": "wren-silver", "lens": "grey", "look": { "frame": "silver", "tips": "tip-ink", "pads": "clear-pad" } },
+      { "sku": "wren-gold", "lens": "brown-fade", "look": { "frame": "gold", "tips": "tip-tortoise", "pads": "clear-pad" } }
+    ]
+  },
+  {
+    "id": "plover", "type": "sunglasses", "price": 13500, "overGlasses": false, "uses": ["everyday"],
+    "choices": [
+      { "sku": "plover-wine", "lens": "smoke-fade", "look": { "frame": "wine", "metal": "gold" } },
+      { "sku": "plover-sage", "lens": "brown-fade", "look": { "frame": "sage", "metal": "gold" } },
+      { "sku": "plover-ink", "lens": "grey", "look": { "frame": "ink", "metal": "gold" } }
+    ]
+  },
+  {
+    "id": "merlin", "type": "goggles", "price": 14500, "overGlasses": false, "uses": ["snow"],
+    "fixed": { "foam": "foam", "vents": "vent", "hardware": "hardware" },
+    "choices": [
+      { "sku": "merlin-ink", "lens": "gold", "look": { "frame": "matte-ink", "strap": "strap-ink" } },
+      { "sku": "merlin-chalk", "lens": "dawn", "look": { "frame": "matte-chalk", "strap": "strap-brick" } }
+    ]
+  }
+]

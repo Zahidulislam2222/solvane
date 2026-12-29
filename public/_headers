@@ -1,0 +1,15 @@
+# Not "immutable": Cloudflare sends these lines with a 404 too. In the seconds after an update that would keep a
+# missing file missing for a year. This way it is still instant from the cache, and repairs itself after an hour.
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), clipboard-write=(self)
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000
+/assets/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=31536000
+/photos/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=31536000
+/models/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=31536000

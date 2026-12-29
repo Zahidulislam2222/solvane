@@ -1,0 +1,7 @@
+{
+  "most": 3,
+  "width": {
+    "sunglasses": { "narrowTo": 137, "wideFrom": 143 },
+    "goggles": { "narrowTo": 160, "wideFrom": 170 }
+  }
+}

@@ -1,0 +1,31 @@
+/** Words that the server sends: the payment page, the email and nothing else. */
+export const EMAIL_TEXT = {
+  en: {
+    stripeOrder: (number: string) => `Solvane test order ${number} (nothing is shipped)`,
+    delivery: 'Delivery',
+    pickup: 'Pickup',
+    offer: 'Two sunglasses offer',
+    tax: { gst: 'GST 5%', qst: 'QST 9.975%' },
+    subject: (number: string) => `Your Solvane test order ${number}`,
+    hello: 'Thank you. This is the confirmation you asked for.',
+    honest: 'Solvane is an independent project. The payment was a test: no money was taken and nothing is shipped.',
+    total: 'Total',
+    subtotal: 'Products',
+    link: 'See the order',
+    why: (days: number) => `You get this one email because you asked for it at checkout. Your address is removed from our database once it is sent. The order itself is deleted after ${days} days.`,
+  },
+  fr: {
+    stripeOrder: (number: string) => `Commande d’essai Solvane ${number} (rien n’est expédié)`,
+    delivery: 'Livraison',
+    pickup: 'Retrait',
+    offer: 'Offre deux lunettes de soleil',
+    tax: { gst: 'TPS 5 %', qst: 'TVQ 9,975 %' },
+    subject: (number: string) => `Votre commande d’essai Solvane ${number}`,
+    hello: 'Merci. Voici la confirmation que vous avez demandée.',
+    honest: 'Solvane est un projet indépendant. Le paiement était un essai : aucun montant n’a été prélevé et rien n’est expédié.',
+    total: 'Total',
+    subtotal: 'Produits',
+    link: 'Voir la commande',
+    why: (days: number) => `Vous recevez ce seul courriel parce que vous l’avez demandé au moment de payer. Votre adresse est retirée de notre base une fois le courriel envoyé. La commande est supprimée après ${days} jours.`,
+  },
+}

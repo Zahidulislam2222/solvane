@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "target": "ES2024", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ES2025", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx", "strict": true, "noUncheckedIndexedAccess": true, "noUnusedLocals": true, "noUnusedParameters": true,
+    "verbatimModuleSyntax": true, "erasableSyntaxOnly": true, "resolveJsonModule": true, "skipLibCheck": true, "noEmit": true,
+    "types": ["vite/client", "node"], "rootDirs": [".", "./.react-router/types"]
+  },
+  "include": ["app", "shared", "content", "tools/photo/page.ts", "tests/unit", "tests/e2e", "*.ts", ".react-router/types/**/*"]
+}

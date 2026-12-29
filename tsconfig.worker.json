@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "lib": ["ES2025"], "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"] },
+  "include": ["worker", "shared", "content", "tests/worker"]
+}

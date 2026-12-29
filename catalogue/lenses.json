@@ -1,0 +1,12 @@
+{
+  "grey": { "finish": "lens-grey", "category": 3, "lightPercent": 14, "light": ["bright"] },
+  "brown-fade": { "finish": "lens-brown-fade", "category": 2, "lightPercent": 22, "light": ["bright", "mixed"] },
+  "smoke-fade": { "finish": "lens-smoke-fade", "category": 2, "lightPercent": 26, "light": ["mixed"] },
+  "green": { "finish": "lens-green", "category": 3, "lightPercent": 15, "light": ["bright"] },
+  "blue-mirror": { "finish": "lens-blue-mirror", "category": 3, "lightPercent": 11, "light": ["bright"] },
+  "ember": { "finish": "lens-ember", "category": 3, "lightPercent": 12, "light": ["bright"] },
+  "glacier": { "finish": "lens-glacier", "category": 2, "lightPercent": 24, "light": ["bright", "mixed"] },
+  "moss": { "finish": "lens-moss", "category": 2, "lightPercent": 32, "light": ["mixed"] },
+  "dawn": { "finish": "lens-dawn", "category": 1, "lightPercent": 54, "light": ["flat"] },
+  "gold": { "finish": "lens-gold", "category": 3, "lightPercent": 16, "light": ["bright"] }
+}

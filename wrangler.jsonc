@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "solvane-local",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true, "logs": { "invocation_logs": false } },
+  "assets": {
+    "directory": "build/client",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
+  },
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "solvane-local", "database_id": "local", "migrations_dir": "migrations" }],
+  "ratelimits": [
+    { "name": "LIMIT_CHECKOUT", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } },
+    { "name": "LIMIT_READ", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } },
+    { "name": "LIMIT_GUIDE", "namespace_id": "4103", "simple": { "limit": 6, "period": 60 } }
+  ],
+  "vars": { "SITE_URL": "http://localhost:8787", "SITE_ENV": "local" },
+  "env": {
+    // Test copy of the shop. Anyone with the address can open it, so it has no AI key and no order list.
+    "test": {
+      "name": "solvane-test",
+      "workers_dev": true,
+      "d1_databases": [{ "binding": "DB", "database_name": "solvane-test", "database_id": "70963872-5b0a-4153-928d-42e55b8f51d7", "migrations_dir": "migrations" }],
+      "ratelimits": [
+        { "name": "LIMIT_CHECKOUT", "namespace_id": "4111", "simple": { "limit": 5, "period": 60 } },
+        { "name": "LIMIT_READ", "namespace_id": "4112", "simple": { "limit": 60, "period": 60 } },
+        { "name": "LIMIT_GUIDE", "namespace_id": "4113", "simple": { "limit": 6, "period": 60 } }
+      ],
+      "vars": { "SITE_URL": "https://solvane-test.regenai-workers.workers.dev", "SITE_ENV": "test" }
+    }
+  }
+}

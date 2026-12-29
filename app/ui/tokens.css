@@ -1,0 +1,40 @@
+/* Made by tools/tokens.mjs from design/tokens.json. Do not edit. */
+:root {
+  --color-wall: #dbe1e1;
+  --color-wall-deep: #c6cfd0;
+  --color-mat: #eef1f1;
+  --color-paper: #ffffff;
+  --color-ink: #1b2b3c;
+  --color-quiet: #465566;
+  --color-line: #7f8c97;
+  --color-sun: #ffc61a;
+  --color-sun-deep: #eab000;
+  --color-alert: #9c2117;
+  --color-frame-top: #40546a;
+  --color-frame-side: #2b3c4f;
+  --color-frame-low: #17232f;
+  --font-family: 'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+  --size-small: 0.9375rem;
+  --size-body: 1.0625rem;
+  --size-lead: 1.25rem;
+  --size-title: 1.625rem;
+  --size-number: clamp(3rem, 2.1rem + 3.6vw, 5rem);
+  --size-display: clamp(2.9rem, 1.7rem + 5.6vw, 6.25rem);
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4.5rem;
+  --space-9: 7rem;
+  --frame-width: clamp(0.6rem, 0.4rem + 0.6vw, 1rem);
+  --motion-open: 320ms;
+  --motion-close: 240ms;
+  --motion-fade: 150ms;
+  --motion-turn: 420ms;
+  --motion-hint: 900ms;
+  --ease-out: cubic-bezier(.2,.75,.2,1);
+  --ease-both: cubic-bezier(.5,0,.2,1);
+}
