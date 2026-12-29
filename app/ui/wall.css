@@ -26,6 +26,11 @@
 .frame:hover .photo, .frame:focus-visible .photo { transform: translateY(9%) scale(1.13); }
 /* The product answers the finger before the click is even finished. */
 .frame:active .photo { transform: translateY(7%) scale(1.16); transition-duration: 80ms; }
+/* A photo from the panel has its own background. It hangs inside the frame like a print, and only the print moves. */
+.frame .photo.is-own, .frame:hover .photo.is-own, .frame:focus-visible .photo.is-own, .frame:active .photo.is-own { transform: none; overflow: hidden; }
+.frame .is-own img { object-fit: cover; transition: transform 200ms var(--ease-out); }
+.frame:hover .is-own img, .frame:focus-visible .is-own img { transform: scale(1.03); }
+.frame:has(.is-own) .shadow, .flight:has(.is-own) .shadow { display: none; }
 .frame:focus-visible { outline-offset: 5px; }
 .is-empty .frame .photo, .is-empty .frame .shadow { visibility: hidden; }
 

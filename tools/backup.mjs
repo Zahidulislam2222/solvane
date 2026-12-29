@@ -54,7 +54,7 @@ try {
       // The same order as cleanup() in worker/src/timer.ts: ending an order first lets the trigger return its stock.
       `UPDATE orders SET state = 'expired' WHERE delete_after <= ${now} AND state = 'waiting'`,
       `UPDATE orders SET state = 'cancelled' WHERE delete_after <= ${now} AND state = 'needs_owner'`,
-      `DELETE FROM email_job WHERE delete_after <= ${now}`, `DELETE FROM orders WHERE delete_after <= ${now}`,
+      `DELETE FROM mail WHERE created_at <= ${now - 30 * 86_400_000}`, `DELETE FROM orders WHERE delete_after <= ${now}`,
     ].join('; '))
     console.log('restored, overdue orders deleted')
   } else throw new Error('Use: export, prune, or restore <file>')

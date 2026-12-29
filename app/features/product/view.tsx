@@ -2,16 +2,21 @@ import { useEffect, useId, useState, type Ref } from 'react'
 import { NAMES } from '../../../content/names'
 import shop from '../../../config/shop.json'
 import { FINISHES, LENSES, PART_KINDS, resolveSelection, type PartKind, type Product, type Selection } from '../../../shared/catalogue'
-import { choiceName, money, partName, skuName } from '../../../shared/naming'
+import { choiceName, money, namesOf, partName, skuName } from '../../../shared/naming'
+import { live } from '../../../shared/live'
 import { unitPrice } from '../../../shared/pricing'
 import { useShopInfo } from '../../lib/api'
 import { cart } from '../../lib/cart'
+import { useSignedIn } from '../../lib/me'
+import { toggleSaved, useSaved } from '../../lib/saved'
 import { useShop } from '../../lib/shop'
 import { Stage } from '../stage/stage'
+import { Alert } from './alert'
 import { Photo, STAGE_SIZES } from './photo'
+import { Reviews } from './reviews'
 import { selectionQuery, type Missing } from './selection'
 import { SizeView } from './size'
-import { Swatch } from './swatch'
+import { ChoiceSwatch, Swatch } from './swatch'
 
 /** The whole product: stage, choice, price and facts. Works fully without 3D. */
 export function ProductView({ product, skus, missing, onSelect, auto, arrived, flight, placeholder, heading: Heading }: {
@@ -20,8 +25,10 @@ export function ProductView({ product, skus, missing, onSelect, auto, arrived, f
 }) {
   const { language, words, openCart, say } = useShop()
   const t = words.product
-  const names = NAMES[language].product[product.id]
+  const names = namesOf(language, product.id)
   const info = useShopInfo(true)
+  const isSaved = useSaved().includes(product.id)
+  const signedIn = useSignedIn()
   const [shared, setShared] = useState<'' | 'yes' | 'no'>('')
   const [priceNote, setPriceNote] = useState('')
   const [added, setAdded] = useState(false)
@@ -75,7 +82,7 @@ export function ProductView({ product, skus, missing, onSelect, auto, arrived, f
             <legend>{t.colour}</legend>
             {product.choices.map((c) => (
               <Option key={c.sku} name={`${id}-colour`} checked={checkedSku(0) === c.sku} onChange={() => pick(0, c.sku)} gone={left(c.sku) === 0}
-                label={choiceName(language, product.id, [c.sku])} swatch={<Swatch frame={FINISHES[c.look.frame!]} lens={FINISHES[LENSES[c.lens].finish]} />} />
+                label={choiceName(language, product.id, [c.sku])} swatch={<ChoiceSwatch choice={c} />} />
             ))}
           </fieldset>
         ) : (
@@ -97,10 +104,13 @@ export function ProductView({ product, skus, missing, onSelect, auto, arrived, f
             onClick={() => { const ok = cart.add(product.id, skus); setAdded(ok); say(ok ? words.cart.addedNote(names.name) : words.cart.full); openCart() }}>
             {out.length ? t.soldOut : added ? t.added : t.add}
           </button>
+          {!live().rules.open && <p className="buy-note">{live().rules.closedNote[language] || words.closed}</p>}
           {out.length > 0 && <p className="buy-note" role="status">{t.soldOutChoice(out.map((s) => skuName(language, s)).join(', '))}</p>}
           {!out.length && fewest <= shop.stockNote && <p className="buy-note">{t.few(fewest)}</p>}
         </div>
+        {out.length === 1 && info?.email && <Alert key={out[0]} sku={out[0]!} />}
         <p className="hidden" aria-live="polite">{priceNote}</p>
+        <p className="share"><button type="button" className="plain save" aria-pressed={isSaved} onClick={() => toggleSaved(product.id, signedIn)}><HeartIcon />{isSaved ? t.saved : t.save}</button></p>
         {product.builder && (
           <p className="share"><button type="button" className="plain" onClick={() => void share()}>{t.share}</button>
             <span role="status">{shared === 'yes' ? t.shared : shared === 'no' ? t.shareFailed : ''}</span></p>
@@ -120,11 +130,14 @@ export function ProductView({ product, skus, missing, onSelect, auto, arrived, f
             <div><dt>{t.glasses}</dt><dd>{product.overGlasses ? t.glassesYes : t.glassesNo}</dd></div>
           </dl>
         </section>
+        <Reviews product={product.id} title={Section} />
         <section className="about-product"><p>{names.about}</p><p className="quiet">{t.illustrative}</p></section>
       </div>
     </article>
   )
 }
+
+const HeartIcon = () => <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.500S3.500 15.600 3.500 9.300A4.700 4.700 0 0 1 12 6.500a4.700 4.700 0 0 1 8.500 2.800c0 6.300-8.500 11.200-8.500 11.200Z" /></svg>
 
 function PartGroup({ product, kind, name, value, left, onPick }: {
   product: Product; kind: PartKind; name: string; value: string; left: (sku: string) => number; onPick: (sku: string) => void

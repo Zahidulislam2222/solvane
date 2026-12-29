@@ -1,26 +1,26 @@
-import { exportJWK, generateKeyPair, createLocalJWKSet, SignJWT, type JWTVerifyGetKey } from 'jose'
 import Stripe from 'stripe'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../worker/src/app'
 import { costOf, honest, touchesSafety, askGuide } from '../../worker/src/guide'
 import { UNTESTED, UNTESTED_NOTE } from '../../content/guide-facts'
-import { sendEmails, writeEmail } from '../../worker/src/email'
+import { sendMail, writeConfirmation } from '../../worker/src/mail'
 import { linesOf, orderById, settle } from '../../worker/src/orders'
 import { ORDER_FIELD, SITE_FIELD, stripeGateway } from '../../worker/src/payment'
 import type { Env } from '../../worker/src/env'
-import { BUILD_A, buy, db, env, FakePay, input, left, line, state, stock } from './help'
+import { BUILD_A, buy, CONTACT, db, env, FakePay, input, left, line, state, stock } from './help'
 
 const ORIGIN = 'https://shop.test'
 const post = (body: unknown, headers: Record<string, string> = {}) =>
   ({ method: 'POST', body: JSON.stringify(body), headers: { origin: ORIGIN, 'content-type': 'application/json', ...headers } })
-const cart = (extra: object = {}) => ({ attempt: crypto.randomUUID(), lines: [line('brant', ['brant-ink'])], mode: 'pickup', postal: null, email: null, language: 'en', ...extra })
+const cart = (extra: object = {}) => ({ attempt: crypto.randomUUID(), lines: [line('brant', ['brant-ink'])], mode: 'pickup', postal: null, contact: CONTACT, code: null, seen: 14832, language: 'en', ...extra })
 
 describe('checkout over HTTP (A9)', () => {
   it('ignores nothing silently: a price or total from the browser is refused', async () => {
     await stock()
     const app = createApp({ gateway: () => new FakePay() })
     for (const bad of [{ total: 1 }, { lines: [{ ...line('brant', ['brant-ink']), unit: 1 }] }, { discount: 9999 }, { lines: [line('brant', ['brant-ink'], -1)] },
-      { lines: [line('brant', ['brant-ink'], 0.5)] }, { attempt: 'x' }, { language: 'de' }, { email: 'no' }]) {
+      { lines: [line('brant', ['brant-ink'], 0.5)] }, { attempt: 'x' }, { language: 'de' }, { contact: { ...CONTACT, email: 'no' } }, { contact: { ...CONTACT, name: ' ' } }, { seen: -1 },
+      { mode: 'delivery', postal: 'H2X 1Y4', contact: { ...CONTACT, street: null } }]) {
       expect((await app.request('/api/checkout', post(cart(bad)), env)).status, JSON.stringify(bad)).toBe(400)
     }
     expect(await db.prepare('SELECT COUNT(*) AS n FROM orders').first('n')).toBe(0)
@@ -38,7 +38,7 @@ describe('checkout over HTTP (A9)', () => {
     await stock({ 'plover-sage': 0 })
     const app = createApp({ gateway: () => new FakePay() })
     const ask = async (extra: object) => { const r = await app.request('/api/checkout', post(cart(extra)), env); return [r.status, await r.json()] }
-    expect(await ask({ lines: [line('plover', ['plover-sage'])] })).toEqual([409, { error: 'sold-out', skus: ['plover-sage'] }])
+    expect(await ask({ lines: [line('plover', ['plover-sage'])], seen: 15522 })).toEqual([409, { error: 'sold-out', skus: ['plover-sage'] }])
     expect(await ask({ mode: 'delivery', postal: 'M5V 2T6' })).toEqual([422, { error: 'outside' }])
     expect(await ask({ lines: [line('fulmar', ['fulmar-lens-ember', 'fulmar-frame-ink', 'x'])] })).toEqual([422, { error: 'line' }])
   })
@@ -81,11 +81,12 @@ describe('a Stripe key that could take real money', () => {
 
 describe('messages from Stripe (A10)', () => {
   const stripe = new Stripe(env.STRIPE_SECRET_KEY, { httpClient: Stripe.createFetchHttpClient() })
+  let posted = 0
   const send = async (pay: FakePay, event: object, secret = env.STRIPE_WEBHOOK_SECRET) => {
     const body = JSON.stringify(event)
     const signature = await stripe.webhooks.generateTestHeaderStringAsync({ payload: body, secret, cryptoProvider: Stripe.createSubtleCryptoProvider() })
     const gateway = Object.assign(pay, { verify: stripeGateway(env).verify })
-    return createApp({ gateway: () => gateway }).request('/api/stripe', { method: 'POST', body, headers: { 'stripe-signature': signature } }, env)
+    return createApp({ gateway: () => gateway, postman: async () => { posted++ } }).request('/api/stripe', { method: 'POST', body, headers: { 'stripe-signature': signature } }, env)
   }
   const event = (orderId: string | null, id: string, type = 'checkout.session.completed', more: object = {}) => ({
     id, object: 'event', type, livemode: false,
@@ -96,10 +97,14 @@ describe('messages from Stripe (A10)', () => {
     await stock({ 'brant-ink': 3 })
     const pay = new FakePay()
     const { id } = await buy(pay, input([line('brant', ['brant-ink'])]))
+    posted = 0
     expect(await (await send(pay, event(id, 'evt_1'))).json()).toEqual({ ok: true, result: 'paid' })
+    // The confirmation does not wait for the timer, and goes out once.
+    expect(posted).toBe(1)
     expect(await (await send(pay, event(id, 'evt_1'))).json()).toEqual({ ok: true, repeated: true })
     expect(await (await send(pay, event(id, 'evt_2'))).json()).toEqual({ ok: true, result: 'nothing' })
     await send(pay, event(id, 'evt_3', 'checkout.session.expired', { status: 'expired', payment_status: 'unpaid' }))
+    expect(posted).toBe(1)
     expect(await state(id)).toBe('paid')
     expect(await left('brant-ink')).toBe(2)
   })
@@ -128,45 +133,12 @@ describe('messages from Stripe (A10)', () => {
   })
 })
 
-describe('order list (A12)', () => {
-  const access = { ...env, ACCESS_TEAM_DOMAIN: 'team.test', ACCESS_AUDIENCE: 'aud-1', ACCESS_EMAILS: 'owner@example.com' } as Env
-  let keys: JWTVerifyGetKey
-  let sign: (claims?: object, audience?: string, issuer?: string) => Promise<string>
-  let foreign: string
-  beforeAll(async () => {
-    const pair = await generateKeyPair('RS256')
-    const other = await generateKeyPair('RS256')
-    keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(pair.publicKey)), alg: 'RS256' }] })
-    const make = (key: CryptoKey) => (claims: object = { email: 'owner@example.com' }, audience = 'aud-1', issuer = 'https://team.test') =>
-      new SignJWT({ ...claims }).setProtectedHeader({ alg: 'RS256' }).setAudience(audience).setIssuer(issuer).setExpirationTime('5m').sign(key)
-    sign = make(pair.privateKey as CryptoKey)
-    foreign = await make(other.privateKey as CryptoKey)()
-  })
-  const open = (pass: string | null, e = access, path = '/admin') => createApp({ accessKeys: keys }).request(path, pass ? { headers: { 'cf-access-jwt-assertion': pass } } : {}, e)
-
-  it('does not exist without a valid pass', async () => {
-    const passes = [null, 'rubbish', foreign, await sign({ email: 'someone@example.com' }), await sign({}), await sign(undefined, 'aud-2'), await sign(undefined, 'aud-1', 'https://evil.test')]
-    for (const pass of passes) for (const path of ['/admin', '/admin/', '/admin/style.css']) expect((await open(pass, access, path)).status).toBe(404)
-    expect((await open(await sign(), env)).status).toBe(404)
-    // With "no-referrer" browsers would send the owner's own buttons without an origin, and they would be refused.
-    expect((await open(await sign())).headers.get('referrer-policy')).toBe('same-origin')
-  })
-  it('shows every part of a goggle, and changes an order only from the state on screen', async () => {
-    await stock()
-    const pay = new FakePay()
-    const { id } = await buy(pay, input([line('fulmar', BUILD_A)]))
-    await settle(db, (await orderById(db, id))!, pay.payFor(id), Date.now())
-    const page = await (await open(await sign())).text()
-    expect(page).toContain('Lens: Ember, Frame: Chalk, Strap: Ink')
-    const pass = await sign()
-    const change = (from: string, to: string, origin = ORIGIN) => createApp({ accessKeys: keys }).request(`/admin/orders/${id}`, {
-      method: 'POST', body: new URLSearchParams({ from, to }), headers: { origin, 'cf-access-jwt-assertion': pass },
-    }, access)
-    expect((await change('paid', 'prepared', 'https://evil.test')).status).toBe(403)
-    expect((await change('paid', 'prepared')).status).toBe(200)
-    expect((await change('paid', 'cancelled')).status).toBe(409)
-    expect(await state(id)).toBe('prepared')
-  })
+it('refuses to charge another total than the one on the screen, and shows the new one first', async () => {
+  await stock()
+  const app = createApp({ gateway: () => new FakePay() })
+  const r = await app.request('/api/checkout', post(cart({ seen: 14831 })), env)
+  expect([r.status, await r.json()]).toEqual([409, { error: 'price-changed' }])
+  expect(await db.prepare('SELECT COUNT(*) AS n FROM orders').first('n')).toBe(0)
 })
 
 describe('email (A16, A21)', () => {
@@ -174,47 +146,47 @@ describe('email (A16, A21)', () => {
   const paid = async (language: 'en' | 'fr' = 'en') => {
     await stock()
     const pay = new FakePay()
-    const { id } = await buy(pay, input([line('fulmar', BUILD_A)], { email: 'visitor@example.com', language }))
+    const { id } = await buy(pay, input([line('fulmar', BUILD_A)], { language }))
     await settle(db, (await orderById(db, id))!, pay.payFor(id), Date.now())
     return id
   }
-  it('sends one email after payment, then forgets the address', async () => {
-    const id = await paid()
+  const row = () => db.prepare('SELECT state, address, tries FROM mail').first()
+  it('sends one confirmation after the payment, then forgets the address', async () => {
+    await paid()
     const send = vi.fn<(url: unknown, init?: RequestInit) => Promise<Response>>(async () => new Response('{}'))
-    await sendEmails(ready, Date.now() + 1000, send as unknown as typeof fetch)
-    await sendEmails(ready, Date.now() + 2000, send as unknown as typeof fetch)
+    await Promise.all([1000, 1000].map((n) => sendMail(ready, Date.now() + n, send as unknown as typeof fetch)))
+    await sendMail(ready, Date.now() + 2000, send as unknown as typeof fetch)
     expect(send).toHaveBeenCalledTimes(1)
+    expect(String(send.mock.calls[0]![0])).toBe('https://api.resend.com/emails')
     const body = JSON.parse(String(send.mock.calls[0]![1]!.body)) as { to: string[]; text: string }
-    expect(body.to).toEqual(['visitor@example.com'])
+    expect(body.to).toEqual(['ada@example.com'])
     expect(body.text).toContain('Lens: Ember, Frame: Chalk, Strap: Ink')
     expect(body.text).toContain('nothing is shipped')
-    expect(await db.prepare('SELECT state, address FROM email_job WHERE order_id = ?').bind(id).first()).toEqual({ state: 'sent', address: null })
+    expect(await row()).toEqual({ state: 'sent', address: null, tries: 1 })
   })
   it('sends nothing before payment', async () => {
     await stock()
-    await buy(new FakePay(), input([line('brant', ['brant-ink'])], { email: 'visitor@example.com' }))
-    const send = vi.fn()
-    await sendEmails(ready, Date.now() + 1000, send as unknown as typeof fetch)
-    expect(send).not.toHaveBeenCalled()
+    await buy(new FakePay(), input([line('brant', ['brant-ink'])]))
+    expect(await row()).toBeNull()
   })
   it('gives up after five tries and removes the address', async () => {
-    const id = await paid()
-    let now = Date.now() + 1000
-    for (let i = 0; i < 6; i++, now += 13 * 3_600_000) await sendEmails(ready, now, (async () => new Response('', { status: 500 })) as typeof fetch)
-    expect(await db.prepare('SELECT state, address, tries FROM email_job WHERE order_id = ?').bind(id).first()).toEqual({ state: 'failed', address: null, tries: 5 })
-  })
-  it('stops at the daily limit', async () => {
     await paid()
-    await db.batch(Array.from({ length: 50 }, (_, i) => db.prepare(`INSERT INTO orders SELECT ?1, ?1, ?1, 'x', ?1, 'new', currency, subtotal, discount, delivery, tax, taxes, total,
-      session_expires_at, mode, postal_area, language, NULL, NULL, NULL, created_at, NULL, hold_until, NULL, 0, delete_after FROM orders LIMIT 1`).bind(`m${i}`)))
-    await db.batch(Array.from({ length: 50 }, (_, i) => db.prepare("INSERT INTO email_job VALUES (?, NULL, 'en', 'sent', 1, 0, ?, 9e15)".replace('9e15', '9000000000000')).bind(`m${i}`, Date.now())))
+    let now = Date.now() + 1000
+    for (let i = 0; i < 6; i++, now += 5 * 3_600_000) await sendMail(ready, now, (async () => new Response('', { status: 500 })) as typeof fetch)
+    expect(await row()).toEqual({ state: 'failed', address: null, tries: 5 })
+  })
+  it('stops at the daily limit, and never sends what waited for days', async () => {
+    await paid()
+    await db.batch(Array.from({ length: 90 }, (_, i) => db.prepare("INSERT INTO mail (dedupe, kind, language, state, next_try_at, sent_at, created_at) VALUES (?, 'x', 'en', 'sent', 0, ?, 0)").bind(`m${i}`, Date.now())))
     const send = vi.fn()
-    await sendEmails(ready, Date.now() + 1000, send as unknown as typeof fetch)
+    await sendMail(ready, Date.now() + 1000, send as unknown as typeof fetch)
+    await sendMail(ready, Date.now() + 49 * 3_600_000, send as unknown as typeof fetch)
     expect(send).not.toHaveBeenCalled()
+    expect(await db.prepare("SELECT state, address FROM mail WHERE kind = 'paid'").first()).toEqual({ state: 'failed', address: null })
   })
   it('is written in French with every part', async () => {
     const id = await paid('fr')
-    const mail = writeEmail((await orderById(db, id))!, await linesOf(db, id), 'https://shop.test/x?a=1&b="2"')
+    const mail = writeConfirmation((await orderById(db, id))!, await linesOf(db, id), 'https://shop.test/x?a=1&b="2"')
     expect(mail.text).toContain('Écran : Braise, Monture : Craie, Sangle : Encre')
     expect(mail.html).toContain('a=1&#38;b=&#34;2&#34;')
   })

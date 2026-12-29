@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
-import { card, watch } from './help'
+import { card, fillWho, watch } from './help'
 
+/** What the shop answers about an order nobody has touched yet. */
+const plain = { codeDiscount: 0, name: null, address: null, sent: null, carrier: null, tracking: null, refunds: [], returns: [], canCancel: false, returnUntil: null, reviewed: null, account: 'none' }
 const total = (page: import('@playwright/test').Page) => page.locator('.summary .is-total dd')
 
 test('cart: the Worker counts the offer; the cart survives a reload (A19, A20)', async ({ page }) => {
@@ -75,13 +77,14 @@ test('checkout sends no price, uses one attempt for the same cart, and explains 
   const bodies: Record<string, unknown>[] = []
   let answer: object = { status: 504, json: { error: 'payment-unknown' } }
   await page.route('**/api/checkout', async (r) => { bodies.push(r.request().postDataJSON()); await r.fulfill(answer) })
+  await fillWho(page)
   const pay = page.locator('.summary .buy-button')
   await pay.click()
   await expect(page.getByText('Your order is kept')).toBeVisible()
   await pay.click()
   await expect.poll(() => bodies.length).toBe(2)
   expect(bodies[0]!.attempt).toBe(bodies[1]!.attempt)
-  expect(Object.keys(bodies[0]!).sort()).toEqual(['attempt', 'email', 'language', 'lines', 'mode', 'postal'])
+  expect(Object.keys(bodies[0]!).sort()).toEqual(['attempt', 'code', 'contact', 'language', 'lines', 'mode', 'postal', 'seen'])
   expect(Object.keys((bodies[0]!.lines as object[])[0]!).sort()).toEqual(['product', 'qty', 'skus'])
   answer = { status: 409, json: { error: 'sold-out', skus: ['merlin-ink'] } }
   await pay.click()
@@ -100,7 +103,8 @@ test('the real Worker refuses changed prices, unknown parts and foreign pages (A
     { ...line, skus: ['fulmar-lens-ember', 'fulmar-frame-none', 'fulmar-strap-ink'] }, { ...line, qty: -1 }, { ...line, qty: 1.5 },
   ]) expect((await quote({ lines: [bad], mode: 'pickup', postal: null })).status()).toBeGreaterThanOrEqual(400)
   expect((await quote({ lines: [line], mode: 'pickup', postal: null }, { origin: 'https://example.com' })).status()).toBe(403)
-  expect((await request.get('/admin')).status()).toBe(404)
+  // The panel's page holds no data. Everything in it comes from here, and only for the team.
+  for (const path of ['today', 'orders', 'customers', 'rules', 'reports/orders.csv']) expect((await request.get(`/api/team/${path}`)).status(), path).toBe(401)
   expect((await request.get(`/api/orders/${crypto.randomUUID()}`)).status()).toBe(404)
 })
 
@@ -112,17 +116,17 @@ test('the order page needs its link, and shows items, total and mode in both lan
     expect(r.request().headers().authorization).toBe('Bearer secret')
     expect(r.request().url()).not.toContain('secret')
     return r.fulfill({ json: {
-      number: 'S-1234', state, created: Date.now(), mode: 'delivery', area: 'H2X', language: 'en', email: null, subtotal: 16900, discount: 0, delivery: 700,
+      ...plain, number: 'S-1234', state, created: Date.now(), mode: 'delivery', area: 'H2X', language: 'en', email: null, subtotal: 16900, discount: 0, delivery: 700,
       taxes: [{ id: 'gst', amount: 880 }, { id: 'qst', amount: 1756 }], total: 20236, deleted: Date.now() + 30 * 86_400_000,
-      lines: [{ product: 'fulmar', skus: ['fulmar-lens-ember', 'fulmar-frame-chalk', 'fulmar-strap-ink'], qty: 1, unit: 16900 }],
+      lines: [{ line: 0, product: 'fulmar', skus: ['fulmar-lens-ember', 'fulmar-frame-chalk', 'fulmar-strap-ink'], qty: 1, unit: 16900 }],
     } })
   })
   await page.goto('/en/order#id=1&key=secret')
   await expect(page.getByText('Waiting for the payment')).toBeVisible()
   state = 'paid'
   await expect(page.getByText('Paid with a test card')).toBeVisible({ timeout: 10_000 })
-  for (const text of ['S-1234', 'Ember', 'Chalk', 'Ink', '$202.36', 'Delivery to H2X']) await expect(page.locator('main')).toContainText(text)
-  await page.locator('.top-tools a').click()
+  for (const text of ['S-1234', 'Ember', 'Chalk', 'Ink', '$202.36', 'H2X']) await expect(page.locator('main')).toContainText(text)
+  await page.locator('.top-tools a[hreflang]').click()
   await expect(page).toHaveURL(/\/fr\/order#id=1&key=secret$/)
   await expect(page.getByText('202,36')).toBeVisible()
 })
@@ -177,9 +181,10 @@ test('a try that was paid already leads to its order, and a changed cart is kept
   await card(page, 'merlin').locator('.quick-add').click()
   await page.getByRole('button', { name: 'Go to checkout' }).click()
   await page.route('**/api/checkout', (r) => r.fulfill({ status: 409, json: { error: 'attempt-paid', order: { id: 'o1', key: 'k1' } } }))
-  const order = (skus: string[]) => ({ number: 'S-1', state: 'paid', created: Date.now(), mode: 'pickup', area: null, language: 'en', email: null, subtotal: 14500, discount: 0,
-    delivery: 0, taxes: [], total: 14500, deleted: Date.now() + 1e9, lines: [{ product: 'merlin', skus, qty: 1, unit: 14500 }] })
+  const order = (skus: string[]) => ({ ...plain, number: 'S-1', state: 'paid', created: Date.now(), mode: 'pickup', area: null, language: 'en', email: null, subtotal: 14500, discount: 0,
+    delivery: 0, taxes: [], total: 14500, deleted: Date.now() + 1e9, lines: [{ line: 0, product: 'merlin', skus, qty: 1, unit: 14500 }] })
   await page.route('**/api/orders/o1', (r) => r.fulfill({ json: order(['merlin-ink']) }))
+  await fillWho(page)
   await page.locator('.summary .buy-button').click()
   await expect(page.getByText('Paid with a test card')).toBeVisible()
   await expect(page).toHaveURL(/order#id=o1&key=k1$/)
@@ -191,6 +196,7 @@ test('back from the payment page the button works again (page kept by the browse
   await page.waitForSelector('html[data-ready]')
   await card(page, 'merlin').locator('.quick-add').click()
   await page.getByRole('button', { name: 'Go to checkout' }).click()
+  await fillWho(page)
   const pay = page.locator('.summary .buy-button')
   await expect(pay).toBeEnabled()
   await page.route('**/api/checkout', () => { /* the visitor has left for the payment page */ })
@@ -213,16 +219,4 @@ test('a slow total is never shown as the price to pay', async ({ page }) => {
   await page.getByLabel('Postal code').fill('H2X 1Y4')
   await expect(pay).toBeDisabled()
   await expect(pay).toHaveText('Pay $156.37 with a test card', { timeout: 10_000 })
-})
-
-test('the owner\'s buttons send their origin in a real browser', async ({ page, request, baseURL }) => {
-  // The list itself needs Cloudflare Access. Its page rules come from the real server, only the content is a stand-in.
-  const { 'referrer-policy': policy } = (await request.get('/admin')).headers()
-  const show = (rule: string) => page.route('**/admin', (r) => r.fulfill({ contentType: 'text/html', headers: { 'referrer-policy': rule },
-    body: '<form method="post" action="/admin/orders/x"><button>Go</button></form>' }))
-  await show(policy!)
-  await page.goto(`${baseURL}/admin`)
-  const [answer] = await Promise.all([page.waitForResponse(/admin\/orders\/x/), page.getByRole('button').click()])
-  // 404: the origin was accepted, and without a pass nothing exists. 403 would mean the browser hid the origin.
-  expect(answer.status()).toBe(404)
 })

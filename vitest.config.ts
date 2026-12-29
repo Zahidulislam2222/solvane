@@ -22,7 +22,7 @@ export default defineConfig({
               SITE_URL: 'https://shop.test', SITE_ENV: 'test',
               // Invented values with the right shape. They open nothing.
               STRIPE_SECRET_KEY: ['sk', 'test', 'fakefakefake'].join('_'), STRIPE_WEBHOOK_SECRET: ['whsec', 'fakefakefake'].join('_'),
-              ORDER_TOKEN_SECRET: 'only-for-tests-'.repeat(3), ...live,
+              ORDER_TOKEN_SECRET: 'only-for-tests-'.repeat(3), ACCOUNT_SECRET: 'also-only-for-tests-'.repeat(2), ...live,
             },
           },
         }))],

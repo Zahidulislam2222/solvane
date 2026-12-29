@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { fillWho } from './help'
 
 /** The real Stripe payment page in TEST mode with Stripe's published test card. Runs only with REAL_STRIPE=1. */
 async function toStripe(page: Page) {
@@ -6,7 +7,10 @@ async function toStripe(page: Page) {
   await page.waitForSelector('html[data-ready]')
   await page.getByRole('button', { name: 'Add to cart', exact: true }).click()
   await page.getByRole('button', { name: 'Go to checkout' }).click()
+  await fillWho(page)
   await page.getByRole('radio', { name: /^Delivery in Quebec/ }).check({ force: true })
+  await page.getByLabel('Street and number').fill('12 rue des Pins')
+  await page.getByLabel('City').fill('Montréal')
   await page.getByLabel('Postal code').fill('H2X 1Y4')
   const total = page.locator('.summary .is-total dd')
   // 169 + 25 + 10 = 204.00, delivery 7.00, GST 10.55, QST 21.05
@@ -30,7 +34,7 @@ test('pay with the test card and see the order as paid', async ({ page }) => {
   await form.getByTestId('payment-form-submit-button').click()
   await page.waitForURL(/\/en\/order#id=/, { timeout: 60_000 })
   await expect(page.locator('[data-order-state=paid]')).toBeVisible({ timeout: 60_000 })
-  for (const text of ['$242.60', 'Dawn', 'Pine', 'Ink', 'Delivery to H2X']) await expect(page.locator('main')).toContainText(text)
+  for (const text of ['$242.60', 'Dawn', 'Pine', 'Ink', 'H2X']) await expect(page.locator('main')).toContainText(text)
   await expect(page.locator('.cart-button b')).toHaveText('0')
   await page.screenshot({ path: '.local/paid.png', fullPage: true })
 })

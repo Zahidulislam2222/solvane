@@ -12,18 +12,19 @@
     "binding": "ASSETS",
     "html_handling": "drop-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
+    "run_worker_first": ["/api/*", "/admin", "/en/products/x-*", "/fr/products/x-*"]
   },
   "triggers": { "crons": ["*/5 * * * *"] },
   "d1_databases": [{ "binding": "DB", "database_name": "solvane-local", "database_id": "local", "migrations_dir": "migrations" }],
   "ratelimits": [
     { "name": "LIMIT_CHECKOUT", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } },
     { "name": "LIMIT_READ", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } },
-    { "name": "LIMIT_GUIDE", "namespace_id": "4103", "simple": { "limit": 6, "period": 60 } }
+    { "name": "LIMIT_GUIDE", "namespace_id": "4103", "simple": { "limit": 6, "period": 60 } },
+    { "name": "LIMIT_SIGN_IN", "namespace_id": "4104", "simple": { "limit": 30, "period": 60 } }
   ],
   "vars": { "SITE_URL": "http://localhost:8787", "SITE_ENV": "local" },
   "env": {
-    // Test copy of the shop. Anyone with the address can open it, so it has no AI key and no order list.
+    // Test copy of the shop. Anyone with the address can open it, so it has no AI key.
     "test": {
       "name": "solvane-test",
       "workers_dev": true,
@@ -31,9 +32,24 @@
       "ratelimits": [
         { "name": "LIMIT_CHECKOUT", "namespace_id": "4111", "simple": { "limit": 5, "period": 60 } },
         { "name": "LIMIT_READ", "namespace_id": "4112", "simple": { "limit": 60, "period": 60 } },
-        { "name": "LIMIT_GUIDE", "namespace_id": "4113", "simple": { "limit": 6, "period": 60 } }
+        { "name": "LIMIT_GUIDE", "namespace_id": "4113", "simple": { "limit": 6, "period": 60 } },
+        { "name": "LIMIT_SIGN_IN", "namespace_id": "4114", "simple": { "limit": 30, "period": 60 } }
       ],
       "vars": { "SITE_URL": "https://solvane-test.regenai-workers.workers.dev", "SITE_ENV": "test" }
+    },
+    // The public shop. Test payments only, like everywhere: the Worker refuses a live Stripe key.
+    "live": {
+      "name": "solvane",
+      "workers_dev": false,
+      "routes": [{ "pattern": "solvane.zahidul-islam.com", "custom_domain": true }],
+      "d1_databases": [{ "binding": "DB", "database_name": "solvane", "database_id": "06a103f7-0a27-42e8-a00f-400cd114e773", "migrations_dir": "migrations" }],
+      "ratelimits": [
+        { "name": "LIMIT_CHECKOUT", "namespace_id": "4121", "simple": { "limit": 5, "period": 60 } },
+        { "name": "LIMIT_READ", "namespace_id": "4122", "simple": { "limit": 60, "period": 60 } },
+        { "name": "LIMIT_GUIDE", "namespace_id": "4123", "simple": { "limit": 6, "period": 60 } },
+        { "name": "LIMIT_SIGN_IN", "namespace_id": "4124", "simple": { "limit": 30, "period": 60 } }
+      ],
+      "vars": { "SITE_URL": "https://solvane.zahidul-islam.com", "SITE_ENV": "live" }
     }
   }
 }

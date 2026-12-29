@@ -9,7 +9,7 @@
     "retryMinutes": [5, 15, 60, 240, 720]
   },
   "orderPageRecheckSeconds": 8,
-  "keepDays": { "notices": 60, "counts": 90 },
+  "keepDays": { "notices": 60, "counts": 90, "messages": 180, "alerts": 180, "activity": 180 },
   "guide": {
     "model": "claude-opus-5-6",
     "effort": "low",
@@ -22,5 +22,21 @@
     "reserveMicroUsd": 70000,
     "microUsdPerToken": { "input": 4, "cacheWrite": 5, "cacheRead": 0.2, "output": 20 }
   },
+  "account": {
+    "passwordRounds": 600000,
+    "customerDays": 30,
+    "teamHours": 12,
+    "failsBeforeLock": 10,
+    "failsBeforeLockAll": 100,
+    "lockMinutes": 15,
+    "requestsPerDay": 15,
+    "resetMinutes": 60,
+    "inviteDays": 7,
+    "confirmDays": 3,
+    "idleDays": 365,
+    "recoveryCodes": 8
+  },
+  "mailTooOldHours": 48,
+  "carriers": ["Canada Post", "Purolator", "UPS", "FedEx", "DHL", "Own courier"],
   "failureReasons": ["no-webgl", "context-lost", "load", "timeout", "draw"]
 }

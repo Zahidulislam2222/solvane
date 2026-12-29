@@ -32,13 +32,13 @@ for (const language of ['en', 'fr']) {
 }
 for (const extra of ['__spa-fallback.html', 'index.html']) if (existsSync(path.join(root, extra))) rmSync(path.join(root, extra))
 
-const listed = pages.map((p) => p.replace(/\/?index\.html$/, '')).filter((p) => /^(en|fr)(\/(products\/\w+|guide|about|privacy))?$/.test(p)).sort()
+const listed = pages.map((p) => p.replace(/\/?index\.html$/, '')).filter((p) => /^(en|fr)(\/(products\/(?!own$)\w+|guide|about|privacy|help|terms|sign-in|sign-up))?$/.test(p)).sort()
 writeFileSync(path.join(root, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${listed.map((p) => {
   const rest = p.slice(2)
   return `<url><loc>${site}/${p}</loc>${['en', 'fr'].map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${site}/${l}${rest}"/>`).join('')}</url>`
 }).join('\n')}\n</urlset>\n`)
 // Only the live site may be listed by search engines.
-writeFileSync(path.join(root, 'robots.txt'), env === 'live' ? `User-agent: *\nDisallow: /api/\nDisallow: /admin\nSitemap: ${site}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n')
+writeFileSync(path.join(root, 'robots.txt'), env === 'live' ? `User-agent: *\nDisallow: /api/\nDisallow: /staff\nSitemap: ${site}/sitemap.xml\n` : 'User-agent: *\nDisallow: /\n')
 if (env !== 'live') {
   const rules = readFileSync(path.join(root, '_headers'), 'utf8').replaceAll('\r\n', '\n')
   const hidden = rules.replace('/*\n', '/*\n  X-Robots-Tag: noindex\n')

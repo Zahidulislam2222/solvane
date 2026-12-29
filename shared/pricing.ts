@@ -1,5 +1,6 @@
 import shop from '../config/shop.json'
 import { productById, resolveSelection, type Selection } from './catalogue'
+import { live } from './live'
 
 /** All money is in whole cents. The Worker is the only one who decides; the browser uses the same rule to show a price. */
 
@@ -9,13 +10,17 @@ export type PricedLine = Line & { type: string; unit: number; total: number }
 export type Quote = {
   lines: PricedLine[]
   subtotal: number
+  /** Everything taken off: the offer and the code. */
   discount: number
+  codeDiscount: number
   delivery: number
   taxes: { id: string; amount: number }[]
   tax: number
   total: number
   zone: string | null
 }
+/** A discount code whose dates and count were already checked. */
+export type Code = { code: string; kind: 'percent' | 'amount'; value: number; min: number }
 export type RuleError = 'empty' | 'line' | 'too-many' | 'postal' | 'outside'
 export class PriceError extends Error {
   readonly code: RuleError
@@ -34,7 +39,9 @@ export function unitPrice(productId: string, skus: Selection): number {
 
 /** Any two sunglasses for a fixed price. The dearest are paired first, which is best for the buyer. */
 export function offerDiscount(lines: { type: string; unit: number; qty: number }[]): number {
-  const { type, count, price } = shop.offer
+  const { type, count } = shop.offer
+  const { on, price } = live().rules.offer
+  if (!on) return 0
   const units = lines.filter((l) => l.type === type).flatMap((l) => Array<number>(l.qty).fill(l.unit)).sort((a, b) => b - a)
   let discount = 0
   for (let i = 0; i + count <= units.length; i += count) {
@@ -42,6 +49,13 @@ export function offerDiscount(lines: { type: string; unit: number; qty: number }
     discount += Math.max(0, together - price)
   }
   return discount
+}
+
+/** A code comes after the offer, and never makes the order free: the payment page needs an amount. */
+export function codeDiscount(goods: number, code: Code | null): number {
+  if (!code || goods < code.min) return 0
+  const wanted = code.kind === 'percent' ? Math.round(goods * code.value / 100) : code.value
+  return Math.max(0, Math.min(wanted, goods - shop.smallestTotal))
 }
 
 /** "h2x1y4" -> "H2X 1Y4"; anything that is not a Canadian postal code is null. */
@@ -77,10 +91,13 @@ export function priceLines(lines: Line[]): PricedLine[] {
   })
 }
 
-export function quote(lines: Line[], mode: Mode, postal: string | null): Quote {
+export function quote(lines: Line[], mode: Mode, postal: string | null, code: Code | null = null): Quote {
   const priced = priceLines(lines)
   const subtotal = priced.reduce((sum, l) => sum + l.total, 0)
-  const discount = offerDiscount(priced)
+  const offer = offerDiscount(priced)
+  const off = codeDiscount(subtotal - offer, code)
+  const discount = offer + off
+  const { fees, freeFrom } = live().rules.delivery
   let delivery = 0
   let zone: string | null = null
   if (mode === 'delivery') {
@@ -89,10 +106,10 @@ export function quote(lines: Line[], mode: Mode, postal: string | null): Quote {
     const found = zoneFor(code)
     if (!found) throw new PriceError('outside')
     zone = found.id
-    delivery = subtotal - discount >= shop.delivery.freeFrom ? 0 : found.fee
+    delivery = subtotal - discount >= freeFrom ? 0 : fees[found.id] ?? found.fee
   }
   const base = subtotal - discount + delivery
   const taxes = shop.taxes.map((t) => ({ id: t.id, amount: taxOn(base, t.rate) }))
   const tax = taxes.reduce((sum, t) => sum + t.amount, 0)
-  return { lines: priced, subtotal, discount, delivery, taxes, tax, total: base + tax, zone }
+  return { lines: priced, subtotal, discount, codeDiscount: off, delivery, taxes, tax, total: base + tax, zone }
 }

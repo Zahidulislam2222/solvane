@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router'
-import shop from '../../config/shop.json'
-import { NAMES } from '../../content/names'
 import { productById, type Product } from '../../shared/catalogue'
-import { money } from '../../shared/naming'
+import { live } from '../../shared/live'
+import { money, productName } from '../../shared/naming'
 import { flyBack, flyOut } from '../features/product/flight'
 import { readSelection, selectionQuery } from '../features/product/selection'
 import { ProductView } from '../features/product/view'
 import { Card, type Opened } from '../features/wall/card'
 import { applyFilters, readFilters, selectionFor, type Filters } from '../features/wall/filters'
 import { FilterBar } from '../features/wall/filter-bar'
+import { OWN_PAGE } from '../../shared/paths'
 import { useQuery } from '../lib/browser'
 import { useShop } from '../lib/shop'
 
@@ -21,7 +21,7 @@ type Flight = { product: Product; from: HTMLElement; pictures: string[]; phase: 
 const goingBack = (f: Flight | null) => (f && f.phase !== 'back' ? { ...f, phase: 'back' as const } : f)
 
 export default function Shop() {
-  const { language, words } = useShop()
+  const { language, words, version } = useShop()
   const params = useParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -106,7 +106,12 @@ export default function Shop() {
     void navigate(`/${language}/products/${shown.id}${search}`, { replace: true, preventScrollReset: true, state: location.state })
   }
 
+  // A product from the panel is known only after the server has answered. Its finished page says "Getting the product".
+  const added = params.id?.startsWith('x-') || params.id === OWN_PAGE
+  const name = added && product ? productName(language, product.id) : null
+  useEffect(() => { if (name) document.title = `${name}, Solvane` }, [name])
   if (params.id && !product) {
+    if (added && !version) return <main className="page narrow" id="content"><h1>{words.product.loading}</h1></main>
     return (
       <main className="page narrow" id="content"><h1>{words.lost.title}</h1><p>{words.lost.text}</p>
         <p><Link className="button" to={`/${language}`}>{words.lost.action}</Link></p></main>
@@ -153,12 +158,12 @@ export default function Shop() {
             <div className="nothing"><p>{words.filter.none}</p>
               <button type="button" className="button is-quiet" onClick={() => setFilters({ light: '', type: '', width: '', glasses: false })}>{words.filter.clear}</button></div>
           )}
-          <p className="offer"><strong>{words.home.offer(money(language, shop.offer.price))}</strong> {words.home.offerNote}</p>
+          {live().rules.offer.on && <p className="offer"><strong>{words.home.offer(money(language, live().rules.offer.price))}</strong> {words.home.offerNote}</p>}
         </section>
       </main>
 
       {flight && view && (
-        <dialog ref={dialog} className="opened" aria-label={NAMES[language].product[flight.product.id].name} data-phase={flight.phase}
+        <dialog ref={dialog} className="opened" aria-label={productName(language, flight.product.id)} data-phase={flight.phase}
           onCancel={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); close() } }}>
           <button type="button" className="close" onClick={close}><span aria-hidden="true">×</span>{words.product.closeShort}</button>
           <ProductView key={flight.product.id} product={flight.product} skus={view} missing={missing} onSelect={select} auto arrived={flight.phase === 'open'}

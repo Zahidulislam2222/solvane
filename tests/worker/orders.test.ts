@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { AttemptChanged, AttemptEnded, AttemptPaid, checkWithStripe, expire, orderById, readOrder, settle, SoldOut } from '../../worker/src/orders'
 import { PaymentRefused, PaymentUnknown } from '../../worker/src/payment'
 import { cleanup, runJob } from '../../worker/src/timer'
-import { changeState } from '../../worker/src/admin'
-import { BUILD_A, BUILD_B, buy, db, env, FakePay, input, left, line, SECRET, state, stock, totalStock } from './help'
+import { cancel, finish } from '../../worker/src/order-work'
+import { BUILD_A, BUILD_B, buy, CONTACT, db, env, FakePay, input, left, line, SECRET, state, stock, totalStock } from './help'
 
 const MINUTE = 60_000
 const order = async (id: string) => (await orderById(db, id))!
@@ -194,11 +194,11 @@ describe('the owner changes an order (A12)', () => {
     const pay = new FakePay()
     const { id } = await buy(pay, input([line('tern', ['tern-gold'], 2)]))
     await settle(db, await order(id), pay.payFor(id), 1)
-    const results = await Promise.all([changeState(db, id, 'paid', 'cancelled'), changeState(db, id, 'paid', 'cancelled')])
+    const o = await order(id)
+    const results = await Promise.all([cancel(env, pay, o, 'Test', 'team', 2), cancel(env, pay, o, 'Test', 'team', 2)])
     expect(results.filter(Boolean)).toHaveLength(1)
     expect(await left('tern-gold')).toBe(5)
-    expect(await changeState(db, id, 'cancelled', 'paid')).toBe(false)
-    expect(await changeState(db, id, 'waiting', 'paid')).toBe(false)
+    expect([...pay.refunds.values()]).toEqual([o.total])
   })
 })
 
@@ -207,15 +207,15 @@ describe('deleting personal data (A16)', () => {
     await stock({ 'tern-gold': 5 })
     const pay = new FakePay()
     const now = Date.now()
-    const done = await buy(pay, input([line('tern', ['tern-gold'])], { email: 'a@example.com', mode: 'delivery', postal: 'H2X 1Y4' }), now)
-    const open = await buy(pay, input([line('tern', ['tern-gold'])], { email: 'b@example.com' }), now)
+    const done = await buy(pay, input([line('tern', ['tern-gold'])], { mode: 'delivery', postal: 'H2X 1Y4' }), now)
+    const open = await buy(pay, input([line('tern', ['tern-gold'])]), now)
     await settle(db, await order(done.id), pay.payFor(done.id), now)
     expect((await order(done.id)).postal_area).toBe('H2X')
     await cleanup(db, now + 29 * 86_400_000)
     expect(await state(done.id)).toBe('paid')
     await cleanup(db, now + 31 * 86_400_000)
     expect(await state(done.id)).toBeUndefined()
-    expect(await db.prepare('SELECT COUNT(*) AS n FROM email_job').first('n')).toBe(0)
+    expect(await db.prepare('SELECT COUNT(*) AS n FROM mail').first('n')).toBe(0)
     // An order that nobody finished is deleted too, after its stock went back.
     expect(await db.prepare('SELECT COUNT(*) AS n FROM order_line').first('n')).toBe(0)
     expect(await state(open.id)).toBeUndefined()
@@ -235,7 +235,7 @@ describe('reading an order (A12)', () => {
   it('asks Stripe itself, so a lost message does not matter', async () => {
     await stock()
     const pay = new FakePay()
-    const a = await buy(pay, input([line('tern', ['tern-gold'])], { email: 'a@example.com' }))
+    const a = await buy(pay, input([line('tern', ['tern-gold'])]))
     pay.payFor(a.id)
     const seen = await readOrder(db, pay, SECRET, a.id, a.token)
     expect(seen?.order.state).toBe('paid')
@@ -244,21 +244,23 @@ describe('reading an order (A12)', () => {
 })
 
 describe('coming back to the same try', () => {
-  const email = () => db.prepare('SELECT address, state FROM email_job').first()
-  it('takes the corrected, added or withdrawn email address', async () => {
+  const contact = () => db.prepare('SELECT name, email, street, postal FROM orders').first()
+  it('takes the corrected name and address, until the payment', async () => {
     await stock()
     const pay = new FakePay()
-    const data = input([line('brant', ['brant-ink'])], { email: 'wrong@example.com' })
+    const data = input([line('brant', ['brant-ink'])], { mode: 'delivery', postal: 'H2X 1Y4' })
     const first = await buy(pay, data)
-    expect((await buy(pay, { ...data, email: 'right@example.com' })).id).toBe(first.id)
-    expect(await email()).toEqual({ address: 'right@example.com', state: 'held' })
-    await buy(pay, { ...data, email: null })
-    expect(await email()).toBeNull()
-    await buy(pay, { ...data, email: 'late@example.com' })
+    expect((await buy(pay, { ...data, postal: 'H2X 9Z9', contact: { ...CONTACT, email: 'right@example.com', street: '2 New Street' } })).id).toBe(first.id)
+    expect(await contact()).toEqual({ name: 'Ada Test', email: 'right@example.com', street: '2 New Street', postal: 'H2X 9Z9' })
     await settle(db, await order(first.id), pay.payFor(first.id), Date.now())
-    expect(await email()).toEqual({ address: 'late@example.com', state: 'waiting' })
-    await expect(buy(pay, { ...data, email: 'after@example.com' })).rejects.toBeInstanceOf(AttemptPaid)
-    expect(await email()).toEqual({ address: 'late@example.com', state: 'waiting' })
+    expect(await db.prepare('SELECT kind, address, state FROM mail').first()).toEqual({ kind: 'paid', address: 'right@example.com', state: 'waiting' })
+    await expect(buy(pay, { ...data, contact: { ...CONTACT, email: 'after@example.com' } })).rejects.toBeInstanceOf(AttemptPaid)
+    expect((await contact())!.email).toBe('right@example.com')
+  })
+  it('keeps no address for a pickup', async () => {
+    await stock()
+    await buy(new FakePay(), input([line('brant', ['brant-ink'])]))
+    expect(await contact()).toEqual({ name: 'Ada Test', email: 'ada@example.com', street: null, postal: null })
   })
   it('never makes a second order from a try that was paid, also when the message is still missing', async () => {
     await stock({ 'brant-ink': 5 })
@@ -306,16 +308,6 @@ describe('a try whose time is over', () => {
   })
 })
 
-it('keeps nothing from which the full postal code could be found', async () => {
-  await stock()
-  const hashes = []
-  for (const postal of ['H2X 1Y4', 'H2X 9Z9']) {
-    const { id } = await buy(new FakePay(), input([line('brant', ['brant-ink'])], { mode: 'delivery', postal }))
-    hashes.push((await order(id)).request_hash)
-  }
-  expect(hashes[0]).toBe(hashes[1])
-})
-
 describe('orders that the owner has to decide', () => {
   const undecided = async (soldAgain: boolean) => {
     await stock({ 'plover-ink': 1 })
@@ -329,18 +321,18 @@ describe('orders that the owner has to decide', () => {
   it('return stock once, and only when they hold it', async () => {
     const id = await undecided(false)
     expect(await left('plover-ink')).toBe(0)
-    expect(await changeState(db, id, 'needs_owner', 'cancelled')).toBe(true)
-    expect(await changeState(db, id, 'needs_owner', 'cancelled')).toBe(false)
+    expect(await cancel(env, new FakePay(), await order(id), 'Test', 'team', 2)).toBe(true)
+    expect(await cancel(env, new FakePay(), await order(id), 'Test', 'team', 2)).toBe(false)
     expect(await left('plover-ink')).toBe(1)
   })
   it('return nothing when the stock had gone back before', async () => {
     const id = await undecided(true)
-    expect(await changeState(db, id, 'needs_owner', 'cancelled')).toBe(true)
+    expect(await cancel(env, new FakePay(), await order(id), 'Test', 'team', 2)).toBe(true)
     expect(await left('plover-ink')).toBe(0)
   })
   it('can be closed with the stock taken', async () => {
     const id = await undecided(false)
-    expect(await changeState(db, id, 'needs_owner', 'closed')).toBe(true)
+    expect(await finish(db, await order(id), 'Test', 2)).toBe(true)
     expect(await left('plover-ink')).toBe(0)
   })
   it('are deleted in time with a notice, and their stock comes back', async () => {

@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test'
 import products from '../../catalogue/products.json' with { type: 'json' }
 import { LANGUAGES, openFromWall, still, watch } from './help'
 
-const paths = ['', ...products.map((p) => `/products/${p.id}`), '/guide', '/about', '/privacy', '/checkout', '/order']
+const paths = ['', ...products.map((p) => `/products/${p.id}`), '/guide', '/about', '/privacy', '/help', '/terms', '/sign-in', '/sign-up', '/forgot', '/new-password', '/confirm', '/saved', '/messages', '/checkout', '/order']
+const privatePages = ['/forgot', '/new-password', '/confirm', '/saved', '/messages', '/checkout', '/order']
 const honest = { en: 'Test payments only, nothing is shipped.', fr: 'rien n’est expédié' }
 
 for (const language of LANGUAGES) for (const path of paths) {
@@ -19,11 +20,11 @@ for (const language of LANGUAGES) for (const path of paths) {
     expect(text).not.toMatch(/\bCE\b|\bANSI\b|\bNaN\b/)
     expect(text).not.toMatch(/\bdemo\b|\bmockup\b|fictional|fictif|100 ?% UV|UV ?400|undefined|\[object/i)
     expect(text).not.toMatch(/[—·→]/)
-    // Private pages (checkout, order) are kept out of search engines, so only the others name their translation there.
-    const hidden = path === '/checkout' || path === '/order'
+    // Private pages are kept out of search engines, so only the others name their translation there.
+    const hidden = privatePages.includes(path)
     await expect(page.locator('meta[name=robots][content*=noindex]')).toHaveCount(hidden ? 1 : 0)
     for (const l of LANGUAGES) await expect(page.locator(`link[hreflang^="${l}"]`)).toHaveCount(hidden ? 0 : 1)
-    await expect(page.locator('.top-tools a')).toHaveAttribute('href', `/${language === 'en' ? 'fr' : 'en'}${path}`)
+    await expect(page.locator('.top-tools a[hreflang]')).toHaveAttribute('href', `/${language === 'en' ? 'fr' : 'en'}${path}`)
     for (const width of [320, 768]) {
       await page.setViewportSize({ width, height: 800 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `at ${width}`).toBeLessThanOrEqual(0)

@@ -28,16 +28,19 @@ export class AlreadyPaid extends Error {
 }
 const OPEN_OR_GONE = ['new', 'waiting', 'expired', 'cancelled']
 
-export async function attemptFor(input: { lines: Line[]; mode: Mode; postal: string | null; language: string }): Promise<string> {
-  // The server also looks at the first three characters only. The full postal code is never kept.
-  const content = JSON.stringify([input.lines, input.mode, input.postal?.slice(0, 3) ?? null, input.language])
+/** Gives the parts and the discount code of a try back. Whoever paid it in the meantime, perhaps in another tab, must not pay again. */
+async function letGo(old: Attempt | null) {
+  if (!old?.order) return
+  const answer = await api.release(old.order).catch(() => null)
+  if (answer && !OPEN_OR_GONE.includes(answer.state)) throw new AlreadyPaid(old.order)
+}
+
+export async function attemptFor(input: { lines: Line[]; mode: Mode; postal: string | null; language: string; code: string | null }): Promise<string> {
+  // The first three characters decide about the fee. The full address is never kept in the browser.
+  const content = JSON.stringify([input.lines, input.mode, input.postal?.slice(0, 3) ?? null, input.language, input.code])
   const old = read()
   if (old?.content === content) return old.id
-  if (old?.order) {
-    const { order } = old
-    const answer = await api.release(order).catch(() => null)
-    if (answer && !OPEN_OR_GONE.includes(answer.state)) throw new AlreadyPaid(order)
-  }
+  await letGo(old)
   const next = { id: crypto.randomUUID(), at: Date.now(), content, order: null }
   write(next)
   return next.id
@@ -48,5 +51,19 @@ export function rememberOrder(order: OrderLink) {
 }
 /** True when the cart still holds exactly what this try was about. A newer cart is never emptied. */
 export const isAbout = (lines: Line[]) => read()?.content.startsWith(JSON.stringify([lines]).slice(0, -1)) ?? false
+/** The number of the last try. It may hold the last use of a discount code, which must still count for this visitor. */
+export const lastAttempt = () => read()?.id ?? null
 export const openOrder = () => read()?.order ?? null
+/** What was typed at checkout, so nobody types an address twice after "Back". Only for this tab, and gone after the payment. */
+const DRAFT = 'solvane-checkout'
+export const draft = {
+  read: () => store('sessionStorage').get(DRAFT),
+  write: (text: string) => store('sessionStorage').set(DRAFT, text),
+  forget: () => store('sessionStorage').remove(DRAFT),
+}
 export const forgetAttempt = () => disk().remove(KEY)
+/** The shop's price changed since this try began. Its parts and its discount code are given back first, or the next try finds them taken. */
+export async function endAttempt() {
+  await letGo(read())
+  forgetAttempt()
+}

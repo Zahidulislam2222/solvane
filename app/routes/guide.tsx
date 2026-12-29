@@ -2,10 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import service from '../../config/service.json'
 import site from '../../config/site.json'
-import { NAMES } from '../../content/names'
 import { defaultSelection, productById, sizeOf, type Product, type Selection } from '../../shared/catalogue'
 import { recommend, type GuideAnswers, type GuideResult } from '../../shared/guide'
-import { choiceName, money } from '../../shared/naming'
+import { choiceName, money, namesOf } from '../../shared/naming'
 import { unitPrice } from '../../shared/pricing'
 import { Photo } from '../features/product/photo'
 import { selectionQuery } from '../features/product/selection'
@@ -61,7 +60,7 @@ export default function Guide() {
 
 function Result({ product, skus, note }: { product: Product; skus: Selection; note?: string }) {
   const { language, words } = useShop()
-  const names = NAMES[language].product[product.id]
+  const names = namesOf(language, product.id)
   return (
     <li><Photo skus={skus} alt="" sizes="16rem" />
       <div><h3>{names.name}</h3><p>{names.kind}, {choiceName(language, product.id, skus)}, {money(language, unitPrice(product.id, skus))}</p>
