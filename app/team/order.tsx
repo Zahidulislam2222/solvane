@@ -44,7 +44,8 @@ export default function Order() {
   if (!data) return <Page title="Order" back={back} ready={false} error={loadError} />
   const { order: o, lines } = data
   const act = async (path: string, body: object = {}) => {
-    const shown = part
+    // A note has its own box, so it closes no other form.
+    const shown = path.endsWith('/note') ? null : part
     const ok = await run(async () => {
       try {
         setData(await team<Detail>(path, body))

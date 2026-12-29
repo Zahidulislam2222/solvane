@@ -97,6 +97,11 @@ describe('nobody gets into an account through a side door', () => {
     // Never both: a new password on an account that now belongs to another mailbox.
     expect([one.status, two.status].filter((s) => s === 200).length).toBeLessThan(2)
   })
+  it('one visitor can ask for few new passwords a day, so the emails last for the others', async () => {
+    const codes = []
+    for (let i = 0; i < 7; i++) codes.push((await client().post('/api/account/forgot', { email: `f${i}@example.com`, language: 'en' })).status)
+    expect(codes).toEqual([200, 200, 200, 200, 200, 429, 429])
+  })
   it('a new password also lifts the lock of the codes', async () => {
     const a = await person('customer', 't@example.com')
     const { secret } = await (await a.post('/api/account/two-step/start', { proof: PROOF })).json<{ secret: string }>()
@@ -177,7 +182,7 @@ describe('strangers cannot use up the emails', () => {
     }
     expect([status, changes]).toEqual([429, 15])
     const now = Date.now()
-    await db.batch(Array.from({ length: 15 }, (_, i) => db.prepare("INSERT INTO mail (dedupe, kind, language, state, next_try_at, sent_at, created_at) VALUES (?, 'changed', 'en', 'sent', 0, ?, ?)").bind(`x${i}`, now, now)))
+    await db.batch(Array.from({ length: 20 }, (_, i) => db.prepare("INSERT INTO mail (dedupe, kind, language, state, next_try_at, sent_at, created_at) VALUES (?, 'changed', 'en', 'sent', 0, ?, ?)").bind(`x${i}`, now, now)))
     expect(await letters()).toEqual([])
     await person('customer', 'other@example.com')
     await client().post('/api/account/forgot', { email: 'other@example.com', language: 'en' })

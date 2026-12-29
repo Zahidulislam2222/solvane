@@ -30,7 +30,7 @@ export default function Stock() {
           <tbody>{parts.map((p) => [
             <tr key={p.sku}><td><strong>{p.name}</strong><br /><span className="quiet">{p.sku}</span></td><td className="num">{p.left === 0 ? <strong className="bad">Sold out</strong> : <span className={data && p.left <= data.low ? 'bad' : ''}>{p.left}</span>}</td>
               <td className="num">{p.held || ''}</td><td className="num">{p.waiting || ''}</td><td><button type="button" className="plain" aria-expanded={open === p.sku} aria-label={`Change ${p.name}`} onClick={() => setOpen(open === p.sku ? null : p.sku)}>Change</button></td></tr>,
-            open === p.sku && <tr key={`${p.sku}+`}><td colSpan={5}><Change part={p} onProblem={() => void reload()} onDone={(text) => void reload().then(() => { setOpen((now) => (now === p.sku ? null : now)); setDone(text) })} /></td></tr>,
+            open === p.sku && <tr key={`${p.sku}+`}><td colSpan={5}><Change part={p} onProblem={() => void reload()} onDone={(text) => reload().then(() => { setOpen((now) => (now === p.sku ? null : now)); setDone(text) })} /></td></tr>,
           ])}</tbody></table></div>
       ) : <Empty>Nothing found.</Empty>}
       <section><h2>Last changes by hand</h2>
@@ -39,7 +39,7 @@ export default function Stock() {
   )
 }
 
-function Change({ part, onDone, onProblem }: { part: Part; onDone: (text: string) => void; onProblem: () => void }) {
+function Change({ part, onDone, onProblem }: { part: Part; onDone: (text: string) => Promise<void>; onProblem: () => void }) {
   const [way, setWay] = useState<'+' | '-'>('+')
   const [count, setCount] = useState('')
   const [reason, setReason] = useState(REASONS[0]!)
@@ -62,7 +62,8 @@ function Change({ part, onDone, onProblem }: { part: Part; onDone: (text: string
           onProblem()
           throw e
         }
-        onDone(`${part.name}: ${part.left} is now ${part.left + delta}.`)
+        // Busy until the list is there and this form is gone, so nobody types a second change into it.
+        await onDone(`${part.name}: ${part.left} is now ${part.left + delta}.`)
       })
     }}>
       <div className="field"><label htmlFor="stock-way">More or fewer</label><select id="stock-way" value={way} onChange={(e) => setWay(e.target.value as '+' | '-')}><option value="+">Add</option><option value="-">Take away</option></select></div>

@@ -212,6 +212,10 @@ test('someone from the staff accepts the invitation, prepares and sends the orde
   await page.getByRole('button', { name: 'Correct', exact: true }).click()
   await page.getByLabel('Apartment or unit').fill('4B')
   await expect(page.getByRole('button', { name: 'Send the parcel' })).toBeEnabled()
+  // Neither does a note close it.
+  await page.getByLabel('Note for the team').fill('Bell is broken')
+  await page.getByRole('button', { name: 'Add the note' }).click()
+  await expect(page.locator('.history').first()).toContainText('Bell is broken')
   await expect(page.getByLabel('Apartment or unit')).toHaveValue('4B')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(page.locator('address')).toContainText('12 rue des Pins, 4B')

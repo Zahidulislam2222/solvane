@@ -37,9 +37,12 @@ export default function Shop() {
   const asPage = Boolean(product) && !flight
   const shown = flight?.product ?? product
   // A picked part shows at once. The address follows a moment later and then takes over.
-  const [picked, setPicked] = useState<string | null>(null)
-  useEffect(() => setPicked(null), [location.key])
-  const { skus, missing } = shown && product ? readSelection(shown, picked === null ? query : new URLSearchParams(picked)) : { skus: null, missing: [] }
+  const [picked, setPicked] = useState<{ search: string; turn: number } | null>(null)
+  const turn = useRef(0)
+  const arrivedTurn = (location.state as { turn?: number } | null)?.turn
+  // Picked twice in quick succession, the address of the first pick can arrive after the second one. It must not undo it.
+  useEffect(() => setPicked((p) => (p && arrivedTurn !== undefined && arrivedTurn < p.turn ? p : null)), [location.key, arrivedTurn])
+  const { skus, missing } = shown && product ? readSelection(shown, picked === null ? query : new URLSearchParams(picked.search)) : { skus: null, missing: [] }
   const lastSkus = useRef<string[] | null>(null)
   if (skus && !flight?.phase.startsWith('back')) lastSkus.current = skus
 
@@ -102,8 +105,10 @@ export default function Shop() {
   const select = (next: string[]) => {
     if (!shown) return
     const search = selectionQuery(shown, next)
-    setPicked(search)
-    void navigate(`/${language}/products/${shown.id}${search}`, { replace: true, preventScrollReset: true, state: location.state })
+    // Counted by the clock, so it goes on after a reload, when the browser still knows the older ones.
+    turn.current = Math.max(turn.current + 1, Date.now())
+    setPicked({ search, turn: turn.current })
+    void navigate(`/${language}/products/${shown.id}${search}`, { replace: true, preventScrollReset: true, state: { ...(location.state as object | null), turn: turn.current } })
   }
 
   // A product from the panel is known only after the server has answered. Its finished page says "Getting the product".

@@ -23,6 +23,8 @@ await Promise.all(Array.from({ length: 6 }, async () => {
 // The header rules are not served as a file, so their effect is checked: search engines stay out of every copy that is not live.
 const closed = readFileSync(path.join(root, 'robots.txt'), 'utf8').includes('Disallow: /\n')
 const page = await fetch(`${site}/en`)
+// The build knows its address. Another one would send search engines and shared links to the wrong site.
+if (!readFileSync(path.join(root, 'sitemap.xml'), 'utf8').includes(`<loc>${site}/en</loc>`)) different.push('this build was made for another address')
 if (closed !== (page.headers.get('x-robots-tag') === 'noindex')) different.push('header X-Robots-Tag')
 for (const name of ['x-frame-options', 'x-content-type-options', 'strict-transport-security']) if (!page.headers.get(name)) different.push(`header ${name}`)
 const plain = await (await fetch(`${site.replace('https:', 'http:')}/en`)).text()

@@ -30,6 +30,7 @@
     "failsBeforeLockAll": 100,
     "lockMinutes": 15,
     "requestsPerDay": 15,
+    "forgotPerDay": 5,
     "resetMinutes": 60,
     "inviteDays": 7,
     "confirmDays": 3,

@@ -10,6 +10,8 @@ type Person = { name: string; email: string; password: string }
 type People = { ownerLink?: string; owner: Person; staff: Person; customer: Person }
 const file = process.env.PEOPLE
 test.skip(!file || !process.env.SITE, 'needs PEOPLE and SITE')
+// It leaves orders and people behind, so never in the live shop.
+if (file && process.env.SITE && !/-test\./.test(new URL(process.env.SITE).hostname)) throw new Error('Only for the test site')
 const people = (file ? JSON.parse(readFileSync(file, 'utf8')) : null) as People
 const numbers: string[] = []
 const pages = {} as Record<'owner' | 'staff' | 'customer', Page>

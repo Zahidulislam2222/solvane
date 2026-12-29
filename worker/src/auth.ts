@@ -92,7 +92,8 @@ export const giveTryBack = async (env: Env, email: string, ip: string) =>
 export const forgiveFails = async (env: Env, email: string, ip: string) =>
   env.DB.batch(await Promise.all(tryNames(email, ip).map(async (n) => env.DB.prepare('DELETE FROM sign_in_try WHERE key_hash = ?').bind(await hmac(env.ACCOUNT_SECRET, n)))))
 /** Everything that sends an email and costs the visitor nothing: a few a day for each connection. */
-export const mayAsk = (env: Env, what: 'sign-up' | 'forgot' | 'change', ip: string, now: number) => take(env, `${what}:${visitorOf(ip)}`, settings.requestsPerDay, DAY, now)
+export const mayAsk = (env: Env, what: 'sign-up' | 'forgot' | 'change', ip: string, now: number) =>
+  take(env, `${what}:${visitorOf(ip)}`, what === 'forgot' ? settings.forgotPerDay : settings.requestsPerDay, DAY, now)
 /** Codes have only six digits. Whoever knows the password gets few tries, from however many computers. */
 export const mayTryCode = (env: Env, accountId: string, now: number) => take(env, `code:${accountId}`, settings.failsBeforeLock, settings.lockMinutes * MINUTE, now)
 export const forgiveCodes = async (env: Env, accountId: string) =>

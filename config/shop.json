@@ -36,7 +36,7 @@
   "personalDataDays": 30,
   "emailsPerDay": 90,
   "emailsPerDayAnyone": 30,
-  "emailsPerDayChanges": 15,
+  "emailsPerDayChanges": 20,
   "emailsPerDayResets": 25,
   "emailTries": 5
 }
