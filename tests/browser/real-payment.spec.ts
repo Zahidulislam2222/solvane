@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fillWho } from './help'
+import { payAtStripe } from './real-stripe'
 
 /** The real Stripe payment page in TEST mode with Stripe's published test card. Runs only with REAL_STRIPE=1. */
 async function toStripe(page: Page) {
@@ -24,16 +25,7 @@ test('pay with the test card and see the order as paid', async ({ page }) => {
   await toStripe(page)
   await expect(page.getByText('242.60').first()).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('BDT')).toHaveCount(0)
-  // Stripe draws its form in a frame of its own.
-  const form = page.frameLocator('iframe[src*="elements-inner"]:visible').first()
-  await form.locator('input[name=number]').fill('4242424242424242', { timeout: 60_000 })
-  await form.locator('input[name=expiry]').fill('12 / 34')
-  await form.locator('input[name=cvc]').fill('123')
-  await form.locator('input[name=email]').fill('test@example.com')
-  await form.locator('input[name=name]').fill('Test Person')
-  await form.getByTestId('payment-form-submit-button').click()
-  await page.waitForURL(/\/en\/order#id=/, { timeout: 60_000 })
-  await expect(page.locator('[data-order-state=paid]')).toBeVisible({ timeout: 60_000 })
+  await payAtStripe(page)
   for (const text of ['$242.60', 'Dawn', 'Pine', 'Ink', 'H2X']) await expect(page.locator('main')).toContainText(text)
   await expect(page.locator('.cart-button b')).toHaveText('0')
   await page.screenshot({ path: '.local/paid.png', fullPage: true })

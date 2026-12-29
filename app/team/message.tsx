@@ -23,7 +23,7 @@ export default function Message() {
       <p>{TOPIC[t.topic]}{t.order_number && <>, order {data.order ? <Link to={`/staff/order?id=${data.order}`}>{t.order_number}</Link> : `${t.order_number} (not found)`}</>}. <a href={`mailto:${t.email}`}>{t.email}</a>{t.account_id && <>, <Link to={`/staff/customer?id=${t.account_id}`}>customer account</Link></>}</p>
       <p className="notice">Anyone can type any name here. Before you tell someone about an order or change a password, make sure it is really that person.</p>
       <ol className="talk">{messages.map((m) => <li key={m.id} className={m.from_team ? 'is-team' : ''}><p><strong>{m.who}</strong> <span className="quiet">{when(m.created_at)}</span></p><p className="talk-text">{m.text}</p></li>)}</ol>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (text.trim().length > 1) void post({ text: text.trim() }).then((ok) => { if (ok) setText('') }) }}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (text.trim().length > 1) void post({ text: text.trim() }).then((ok) => { if (ok) setText((now) => (now === text ? '' : now)) }) }}>
         <TextField id="answer" label={`Your answer (${t.language === 'fr' ? 'this person uses the French shop' : 'this person uses the English shop'})`} value={text} onChange={(e) => setText(e.target.value)} hint={today?.email ? 'It appears on their page, and they get an email.' : 'It appears on their page. The email service is not connected, so they have to look themselves.'} />
         <Problem code={error} />
         <div className="row"><button className="button" disabled={busy || text.trim().length < 2}>Send the answer</button>

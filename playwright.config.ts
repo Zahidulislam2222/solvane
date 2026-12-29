@@ -20,10 +20,10 @@ export default defineConfig({
   use: { baseURL: site ?? `http://localhost:${port}`, trace: 'retain-on-failure' },
   webServer: site ? undefined : { command: 'node tools/browser-server.mjs', url: `http://localhost:${port}/api/health`, timeout: 240_000, reuseExistingServer: !process.env.CI },
   projects: [
-    { name: 'desktop', testIgnore: ['phone.spec.ts', 'other-browsers.spec.ts', 'real-payment.spec.ts'], use: { ...devices['Desktop Chrome'], ...software } },
+    { name: 'desktop', testIgnore: ['phone.spec.ts', 'other-browsers.spec.ts', 'real-*.spec.ts'], use: { ...devices['Desktop Chrome'], ...software } },
     { name: 'phone', testMatch: ['phone.spec.ts', 'stage.spec.ts'], use: { ...devices['Pixel 7'], ...software } },
     { name: 'firefox', testMatch: 'other-browsers.spec.ts', use: { ...devices['Desktop Firefox'] } },
     { name: 'webkit', testMatch: 'other-browsers.spec.ts', use: { ...devices['iPhone 15'] } },
-    ...(process.env.REAL_STRIPE ? [{ name: 'real-payment', testMatch: 'real-payment.spec.ts', use: { ...devices['Desktop Chrome'], ...software } }] : []),
+    ...(process.env.REAL_STRIPE ? [{ name: 'real-payment', testMatch: 'real-*.spec.ts', use: { ...devices['Desktop Chrome'], ...software } }] : []),
   ],
 })

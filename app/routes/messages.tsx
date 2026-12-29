@@ -45,7 +45,7 @@ export default function Messages() {
           <form className="stack" noValidate onSubmit={(e) => {
             e.preventDefault()
             if (text.trim().length < 2) { document.getElementById('reply')?.focus(); return }
-            void run(async () => { setThread(await call({ method: 'POST', body: JSON.stringify({ text: text.trim() }) })); setText('') })
+            void run(async () => { setThread(await call({ method: 'POST', body: JSON.stringify({ text: text.trim() }) })); setText((now) => (now === text ? '' : now)) })
           }}>
             <TextField id="reply" label={t.reply} value={text} onChange={(e) => setText(e.target.value)} />
             <Trouble code={error} />

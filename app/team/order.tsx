@@ -44,6 +44,7 @@ export default function Order() {
   if (!data) return <Page title="Order" back={back} ready={false} error={loadError} />
   const { order: o, lines } = data
   const act = async (path: string, body: object = {}) => {
+    const shown = part
     const ok = await run(async () => {
       try {
         setData(await team<Detail>(path, body))
@@ -55,7 +56,8 @@ export default function Order() {
       }
       void refresh()
     })
-    if (ok) setPart('')
+    // On a slow line someone may have opened the next form already. That one stays, with what was typed.
+    if (ok) setPart((now) => (now === shown ? '' : now))
     return ok
   }
   const step = (name: string, body?: object) => act(`/orders/${o.id}/${name}`, body)
@@ -167,7 +169,7 @@ function Notes({ notes, busy, onAdd }: { notes: Detail['notes']; busy: boolean; 
   return (
     <section><h2>Notes</h2>
       <ul className="history">{notes.map((n) => <li key={n.id}><span className="quiet">{when(n.created_at)}, {n.who}</span><br />{n.text}</li>)}</ul>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (text.trim().length > 1) void onAdd(text.trim()).then((ok) => { if (ok) setText('') }) }}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); if (text.trim().length > 1) void onAdd(text.trim()).then((ok) => { if (ok) setText((now) => (now === text ? '' : now)) }) }}>
         <TextField id="note" label="Note for the team" hint="The customer never sees it." rows={2} value={text} onChange={(e) => setText(e.target.value)} />
         <p><button className="button is-quiet" disabled={busy || text.trim().length < 2}>Add the note</button></p></form></section>
   )
