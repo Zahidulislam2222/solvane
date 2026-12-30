@@ -20,7 +20,8 @@
     { "name": "LIMIT_CHECKOUT", "namespace_id": "4101", "simple": { "limit": 5, "period": 60 } },
     { "name": "LIMIT_READ", "namespace_id": "4102", "simple": { "limit": 60, "period": 60 } },
     { "name": "LIMIT_GUIDE", "namespace_id": "4103", "simple": { "limit": 6, "period": 60 } },
-    { "name": "LIMIT_SIGN_IN", "namespace_id": "4104", "simple": { "limit": 30, "period": 60 } }
+    { "name": "LIMIT_SIGN_IN", "namespace_id": "4104", "simple": { "limit": 30, "period": 60 } },
+    { "name": "LIMIT_TEAM", "namespace_id": "4105", "simple": { "limit": 300, "period": 60 } }
   ],
   "vars": { "SITE_URL": "http://localhost:8787", "SITE_ENV": "local" },
   "env": {
@@ -33,7 +34,8 @@
         { "name": "LIMIT_CHECKOUT", "namespace_id": "4111", "simple": { "limit": 5, "period": 60 } },
         { "name": "LIMIT_READ", "namespace_id": "4112", "simple": { "limit": 60, "period": 60 } },
         { "name": "LIMIT_GUIDE", "namespace_id": "4113", "simple": { "limit": 6, "period": 60 } },
-        { "name": "LIMIT_SIGN_IN", "namespace_id": "4114", "simple": { "limit": 30, "period": 60 } }
+        { "name": "LIMIT_SIGN_IN", "namespace_id": "4114", "simple": { "limit": 30, "period": 60 } },
+        { "name": "LIMIT_TEAM", "namespace_id": "4115", "simple": { "limit": 300, "period": 60 } }
       ],
       "vars": { "SITE_URL": "https://solvane-test.regenai-workers.workers.dev", "SITE_ENV": "test" }
     },
@@ -47,7 +49,8 @@
         { "name": "LIMIT_CHECKOUT", "namespace_id": "4121", "simple": { "limit": 5, "period": 60 } },
         { "name": "LIMIT_READ", "namespace_id": "4122", "simple": { "limit": 60, "period": 60 } },
         { "name": "LIMIT_GUIDE", "namespace_id": "4123", "simple": { "limit": 6, "period": 60 } },
-        { "name": "LIMIT_SIGN_IN", "namespace_id": "4124", "simple": { "limit": 30, "period": 60 } }
+        { "name": "LIMIT_SIGN_IN", "namespace_id": "4124", "simple": { "limit": 30, "period": 60 } },
+        { "name": "LIMIT_TEAM", "namespace_id": "4125", "simple": { "limit": 300, "period": 60 } }
       ],
       "vars": { "SITE_URL": "https://solvane.zahidul-islam.com", "SITE_ENV": "live" }
     }

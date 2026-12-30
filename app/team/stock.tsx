@@ -26,10 +26,10 @@ export default function Stock() {
         <label className="tick"><input type="checkbox" checked={onlyLow} onChange={(e) => change({ low: e.target.checked })} />Only what runs low ({data?.low} or less)</label></div>
       <p role="status">{done}</p>
       {parts.length ? (
-        <div className="table"><table><thead><tr><th>Part</th><th className="num">Can be sold</th><th className="num">In open orders</th><th className="num">Customers waiting</th><th><span className="hidden">Change</span></th></tr></thead>
+        <div className="table is-stack"><table><thead><tr><th>Part</th><th className="num">Can be sold</th><th className="num">In open orders</th><th className="num">Customers waiting</th><th><span className="hidden">Change</span></th></tr></thead>
           <tbody>{parts.map((p) => [
-            <tr key={p.sku}><td><strong>{p.name}</strong><br /><span className="quiet">{p.sku}</span></td><td className="num">{p.left === 0 ? <strong className="bad">Sold out</strong> : <span className={data && p.left <= data.low ? 'bad' : ''}>{p.left}</span>}</td>
-              <td className="num">{p.held || ''}</td><td className="num">{p.waiting || ''}</td><td><button type="button" className="plain" aria-expanded={open === p.sku} aria-label={`Change ${p.name}`} onClick={() => setOpen(open === p.sku ? null : p.sku)}>Change</button></td></tr>,
+            <tr key={p.sku}><td><strong>{p.name}</strong><br /><span className="quiet">{p.sku}</span></td><td className="num" data-label="Can be sold">{p.left === 0 ? <strong className="bad">Sold out</strong> : <span className={data && p.left <= data.low ? 'bad' : ''}>{p.left}</span>}</td>
+              <td className="num" data-label="In open orders">{p.held || ''}</td><td className="num" data-label="Customers waiting">{p.waiting || ''}</td><td><button type="button" className="plain" aria-expanded={open === p.sku} aria-label={`Change ${p.name}`} onClick={() => setOpen(open === p.sku ? null : p.sku)}>Change</button></td></tr>,
             open === p.sku && <tr key={`${p.sku}+`}><td colSpan={5}><Change part={p} onProblem={() => void reload()} onDone={(text) => reload().then(() => { setOpen((now) => (now === p.sku ? null : now)); setDone(text) })} /></td></tr>,
           ])}</tbody></table></div>
       ) : <Empty>Nothing found.</Empty>}

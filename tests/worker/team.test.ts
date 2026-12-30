@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { STANDARD_RULES } from '../../shared/live'
 import { orderById, settle } from '../../worker/src/orders'
+import type { Env } from '../../worker/src/env'
 import { runJob } from '../../worker/src/timer'
 import { buy, CONTACT, db, env, FakePay, input, left, line, state, stock } from './help'
 import { client, letters, person, PROOF } from './people'
@@ -30,6 +31,13 @@ describe('who may do what', () => {
     }
     expect((await staff.get('/api/team/today')).sales).toBeUndefined()
     expect((await owner.get('/api/team/today')).sales.days).toHaveLength(30)
+  })
+  it('the team has its own limit of requests, apart from the visitors, and not a small one', async () => {
+    await person('staff')
+    const enter = async (more: Partial<Env>) => { const c = client(undefined, more); await c.post('/api/account/sign-in', { email: 'staff@example.com', proof: PROOF }); return c }
+    const [full, free] = [{ limit: async () => ({ success: false }) }, { limit: async () => ({ success: true }) }]
+    expect((await (await enter({ LIMIT_READ: full, LIMIT_TEAM: free })).send('/api/team/today')).status).toBe(200)
+    expect((await (await enter({ LIMIT_READ: free, LIMIT_TEAM: full })).send('/api/team/today')).status).toBe(429)
   })
   it('someone who is switched off is out at once, and the last owner cannot be', async () => {
     const [owner, staff] = [await person('owner'), await person('staff')]

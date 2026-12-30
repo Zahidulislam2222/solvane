@@ -9,11 +9,11 @@ export const OTHER_PROOF = 'b2'.repeat(32)
 const ready = { ...env, RESEND_API_KEY: 'fake', MAIL_FROM: 'orders@example.com' } as Env
 
 /** One browser: keeps its cookie and sends the shop's own origin. */
-export function client(pay = new FakePay()) {
+export function client(pay = new FakePay(), more: Partial<Env> = {}) {
   const app = createApp({ gateway: () => pay, postman: async () => undefined })
   const me = { cookie: '',
     async send(path: string, init: RequestInit = {}) {
-      const r = await app.request(path, { ...init, headers: { origin: 'https://shop.test', cookie: me.cookie, ...init.headers as Record<string, string> } }, ready)
+      const r = await app.request(path, { ...init, headers: { origin: 'https://shop.test', cookie: me.cookie, ...init.headers as Record<string, string> } }, { ...ready, ...more })
       const set = r.headers.get('set-cookie')
       if (set) me.cookie = set.split(';')[0]!
       return r

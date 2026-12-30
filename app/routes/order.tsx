@@ -63,6 +63,7 @@ export default function Order() {
   const at = order.state === 'paid' ? 0 : order.state === 'closed' ? steps.length - 1 : sent ? 2 : order.state === 'prepared' ? 1 : -1
   return (
     <main id="content" className="page narrow order" data-order-state={order.state}>
+      <p className="only-print"><strong>Solvane</strong></p>
       <h1>{t.title}</h1>
       <div className={`order-state is-${order.state}`} role="status"><h2>{title}</h2><p>{text}</p>{order.email && t.email[order.email] && <p>{t.email[order.email]}</p>}</div>
       {at >= 0 && <ol className="steps">{steps.map((s, i) => <li key={s} className={i <= at ? 'is-done' : ''} aria-current={i === at ? 'step' : undefined}>{p.steps[s]}</li>)}</ol>}

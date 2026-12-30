@@ -23,9 +23,9 @@ export default function People() {
       <p>Staff handle orders, stock, returns, messages and reviews. Owners also change prices, codes, settings and the team, and see reports. Give every person their own access, so the activity list shows who did what.</p>
       <Problem code={error} />
       {handed && (handed.link ? <LinkOnce {...{ link: handed.link, name: handed.name }} /> : <p className="notice" role="status">The link is on its way to {handed.name} by email.</p>)}
-      <div className="table"><table><thead><tr><th>Name</th><th>Role</th><th>Access</th><th>Two-step</th><th>Last seen</th><th><span className="hidden">Change</span></th></tr></thead>
+      <div className="table is-stack"><table><thead><tr><th>Name</th><th>Role</th><th>Access</th><th>Two-step</th><th>Last seen</th><th><span className="hidden">Change</span></th></tr></thead>
         <tbody>{data?.people.map((p) => (
-          <tr key={p.id}><td><strong>{p.name}</strong><br /><span className="quiet">{p.email}</span></td><td>{p.role === 'owner' ? 'Owner' : 'Staff'}</td><td>{!p.active ? 'Off' : p.ready ? 'On' : 'Invited'}</td><td>{p.totp_on ? 'On' : 'Off'}</td><td>{p.ready ? when(p.seen_at) : ''}</td>
+          <tr key={p.id}><td><strong>{p.name}</strong><br /><span className="quiet">{p.email}</span></td><td>{p.role === 'owner' ? 'Owner' : 'Staff'}</td><td data-label="Access">{!p.active ? 'Off' : p.ready ? 'On' : 'Invited'}</td><td data-label="Two-step">{p.totp_on ? 'On' : 'Off'}</td><td data-label="Last seen">{p.ready ? when(p.seen_at) : ''}</td>
             <td>{p.id === data.me ? <span className="quiet">You</span> : <span className="row">
               {p.active ? <button type="button" className="plain" disabled={busy} onClick={() => step(p, 'link')}>{p.ready ? 'New password link' : 'New invitation'}</button> : null}
               {p.active ? <button type="button" className="plain" disabled={busy} onClick={() => step(p, p.role === 'owner' ? 'staff' : 'owner')}>{p.role === 'owner' ? 'Make staff' : 'Make owner'}</button> : null}

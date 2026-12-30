@@ -88,7 +88,7 @@ function ChangeEmail({ me }: { me: Self }) {
   )
 }
 
-function TwoStep({ me }: { me: Self }) {
+export function TwoStep({ me }: { me: Self }) {
   const w = usePages()
   const t = w.account.security
   const [password, setPassword] = useState('')

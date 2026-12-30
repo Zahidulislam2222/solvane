@@ -34,6 +34,7 @@ export default function Account() {
   const [query] = useQuery()
   const [leaving, setLeaving] = useState(false)
   const [again, setAgain] = useState(false)
+  const leave = useAction()
   const asked = query.get('part') as Part
   const part = PARTS.includes(asked) ? asked : 'orders'
   const id = me?.email
@@ -47,7 +48,8 @@ export default function Account() {
       <div className="account-head"><h1>{t.hello(me.name)}</h1>
         <div className="row">
           {me.role !== 'customer' && <a className="button is-quiet" href="/staff">{t.team}</a>}
-          <button type="button" className="plain" onClick={() => void signOut().then(() => { forgetSaved(); return navigate(`/${language}`) }, () => undefined)}>{t.signOut}</button></div></div>
+          <button type="button" className="plain" onClick={() => void leave.run(async () => { await signOut(); forgetSaved(); await navigate(`/${language}`) })}>{t.signOut}</button></div></div>
+      <Trouble code={leave.error} />
       {!me.confirmed && (
         <div className="notice"><p>{t.unconfirmed}</p>
           <p role="status">{again ? t.againDone : <button type="button" className="plain" onClick={() => void ask('/account/confirm-again', send({})).then(() => setAgain(true), () => undefined)}>{t.again}</button>}</p></div>

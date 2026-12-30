@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import shop from '../../config/shop.json'
 import { WORDS } from '../../content/ui'
 import type { Rules } from '../../shared/live'
 import { Field, TextField } from '../ui/form'
 import { cents, dollars, Page, Problem, teamMeta, useRules, when } from './kit'
+import { settingsChange } from './words'
 
 export const meta = () => teamMeta('Settings')
 
@@ -13,7 +15,7 @@ export default function Settings() {
     <Page title="Settings" ready={Boolean(rules)} error={error}>
       {rules && <Form key={history[0]?.version ?? 0} rules={rules} busy={busy} save={save} />}
       <Problem code={error} /><p role="status">{saved && 'Saved. The shop follows it now.'}</p>
-      {history.length > 0 && <section><h2>Last changes</h2><ul className="history">{history.map((h) => <li key={h.version}><span className="quiet">{when(h.created_at)}</span> {h.who}</li>)}</ul></section>}
+      {history.length > 0 && <section><h2>Last changes</h2><p><Link to="/staff/activity">See what was changed</Link></p><ul className="history">{history.map((h) => <li key={h.version}><span className="quiet">{when(h.created_at)}</span> {h.who}</li>)}</ul></section>}
     </Page>
   )
 }
@@ -33,7 +35,8 @@ function Form({ rules, busy, save }: { rules: Rules; busy: boolean; save: Return
     <form className="settings" onSubmit={(e) => {
       e.preventDefault()
       if (wrong) return
-      void save({ ...r, delivery: { fees: Object.fromEntries(Object.entries(fees).map(([k, v]) => [k, cents(v)!])), freeFrom: cents(free)! }, returnDays: Number(days), lowStock: Number(low) }, 'shop settings')
+      const next = { ...r, delivery: { fees: Object.fromEntries(Object.entries(fees).map(([k, v]) => [k, cents(v)!])), freeFrom: cents(free)! }, returnDays: Number(days), lowStock: Number(low) }
+      void save(next, settingsChange(rules, next))
     }}>
       <section><h2>Orders</h2>{tick('open', 'The shop takes orders')}<p className="quiet">Switch this off for holidays or stocktaking. People can still look around.</p>{!r.open && both('closedNote', 'What people read meanwhile', 300)}</section>
       <section><h2>Line at the top of the shop</h2><label className="tick"><input type="checkbox" checked={r.banner.on} onChange={(e) => setR({ ...r, banner: { ...r.banner, on: e.target.checked } })} />Show a line at the top</label>

@@ -56,7 +56,18 @@ address { font-style: normal; }
 .chart-tip { position: absolute; top: 0; background: var(--color-ink); color: var(--color-paper); padding: 0.4rem 0.75rem; font-size: var(--size-small); pointer-events: none; white-space: nowrap; margin-left: 0.75rem; }
 .chart-tip[data-side='left'] { transform: translateX(-100%); margin-left: -0.75rem; }
 .chart summary { min-height: 2.75rem; display: inline-flex; align-items: center; cursor: pointer; text-decoration: underline; }
-@media (max-width: 40rem) { .chart text { font-size: 20px; } }
+@media (max-width: 40rem) {
+  .chart text { font-size: 20px; }
+  .chart svg { overflow: visible; }
+  /* On a phone a row is a small block: everything it says and does is in sight, nothing hangs over the edge. */
+  .is-stack table, .is-stack tbody { display: block; }
+  .is-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .is-stack tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-4); padding: var(--space-3) 0; border-bottom: 1px solid var(--color-line); }
+  .is-stack td { border: 0; padding: 0; text-align: left; min-width: 0; overflow-wrap: anywhere; }
+  .is-stack td:first-child:not(:has(.thumb)) { flex-basis: 100%; }
+  .is-stack td:empty { display: none; }
+  .is-stack td[data-label]::before { content: attr(data-label) ' '; color: var(--color-quiet); font-size: var(--size-small); }
+}
 .thumb { display: block; width: 6rem; }
 .photo-row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .photo-row li { width: 10rem; }

@@ -15,9 +15,6 @@ export default function Orders() {
   const search = query.get('search') ?? ''
   const [typed, setTyped] = useState('')
   useEffect(() => setTyped(search), [search])
-  const path = `/orders?${new URLSearchParams({ list, search })}`
-  const { data, setData, error } = useTeam<List>(path)
-  const more = useAction()
   return (
     <Page title="Orders">
       <form className="row" role="search" onSubmit={(e) => { e.preventDefault(); setQuery(typed.trim() ? { search: typed.trim() } : {}) }}>
@@ -25,9 +22,19 @@ export default function Orders() {
         <button className="button is-quiet">Search</button></form>
       {search ? <p>Found for “{search}”. <Link to="/staff/orders">Show all orders</Link></p>
         : <nav className="tabs" aria-label="Which orders">{LISTS.map(([id, text]) => <Link key={id} to={`?list=${id}`} aria-current={id === list ? 'page' : undefined}>{text}</Link>)}</nav>}
-      <Problem code={error ?? more.error} />
-      {!data ? !error && <p role="status">One moment</p> : data.orders.length ? <OrderTable orders={data.orders} /> : <Empty>{search ? 'Nothing found.' : 'No orders here.'}</Empty>}
-      {data?.more && <p><button type="button" className="button is-quiet" disabled={more.busy} onClick={() => void more.run(async () => { const next = await team<List>(`${path}&before=${data.more}`); setData({ orders: [...data.orders, ...next.orders], more: next.more }) })}>Show more</button></p>}
+      <Found key={`${list} ${search}`} path={`/orders?${new URLSearchParams({ list, search })}`} searched={Boolean(search)} />
     </Page>
+  )
+}
+/** One list. Another list is a new one of these, so late answers for the old list cannot get into it. */
+function Found({ path, searched }: { path: string; searched: boolean }) {
+  const { data, setData, error } = useTeam<List>(path)
+  const more = useAction()
+  return (
+    <>
+      <Problem code={error ?? more.error} />
+      {!data ? !error && <p role="status">One moment</p> : data.orders.length ? <OrderTable orders={data.orders} /> : <Empty>{searched ? 'Nothing found.' : 'No orders here.'}</Empty>}
+      {data?.more && <p><button type="button" className="button is-quiet" disabled={more.busy} onClick={() => void more.run(async () => { const next = await team<List>(`${path}&before=${data.more}`); setData({ orders: [...data.orders, ...next.orders], more: next.more }) })}>Show more</button></p>}
+    </>
   )
 }

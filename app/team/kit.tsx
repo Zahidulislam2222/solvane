@@ -38,13 +38,19 @@ export async function team<T>(path: string, body?: unknown): Promise<T> {
 }
 export function useTeam<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null)
-  const { error, run } = useAction()
-  const latest = useRef(path)
-  latest.current = path
+  const [error, setError] = useState<string | null>(null)
+  // Someone may search or choose another list while the first one is still on its way. The newest question counts, never the first.
+  const turn = useRef(0)
   const reload = useCallback(async () => {
     if (!path) return
-    await run(async () => { const next = await team<T>(path); if (latest.current === path) setData(next) })
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run is made anew each time and does the same
+    const mine = ++turn.current
+    setError(null)
+    try {
+      const next = await team<T>(path)
+      if (turn.current === mine) setData(next)
+    } catch (e) {
+      if (turn.current === mine) setError(e instanceof ApiError ? e.code : 'closed')
+    }
   }, [path])
   useEffect(() => { setData(null); void reload() }, [reload])
   return { data, setData, error, reload }

@@ -11,7 +11,7 @@ export const en = {
   skip: 'Skip to content',
   honest: 'Independent project. Test payments only, nothing is shipped.',
   closed: 'The shop takes no orders right now. You can look around.',
-  menu: { label: 'Main menu', sunglasses: 'Sunglasses', goggles: 'Snow goggles', guide: 'Find your pair', about: 'About', privacy: 'Privacy', home: 'All products', signIn: 'Sign in', account: 'Account', help: 'Help and contact', terms: 'Terms', saved: 'Saved products' },
+  menu: { label: 'Main menu', notice: 'Notice from the shop', sunglasses: 'Sunglasses', goggles: 'Snow goggles', guide: 'Find your pair', about: 'About', privacy: 'Privacy', home: 'All products', signIn: 'Sign in', account: 'Account', help: 'Help and contact', terms: 'Terms', saved: 'Saved products' },
   meta: {
     home: ['Solvane: sunglasses and snow goggles you can turn', 'Open a frame and the product comes out. Turn it in 3D, check its size in millimetres, build your own snow goggles.'],
     guide: ['Find your pair, Solvane', 'Four questions, up to three products, with the reason for each. Or ask in your own words.'],

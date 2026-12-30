@@ -66,57 +66,59 @@ export function ProductView({ product, skus, missing, onSelect, auto, arrived, f
 
   return (
     <article className="product">
-      <Stage product={product} skus={skus} auto={auto} arrived={arrived} flight={flight} placeholder={placeholder} />
+      <div className="product-top">
+        <Stage product={product} skus={skus} auto={auto} arrived={arrived} flight={flight} placeholder={placeholder} />
 
-      <div className="product-side">
-        <header>
-          <Heading className="product-name" id={`${id}-name`}>{names.name}</Heading>
-          <p className="product-kind">{names.kind}</p>
-          <p className="product-line">{names.line}</p>
-        </header>
+        <div className="product-side">
+          <header>
+            <Heading className="product-name" id={`${id}-name`}>{names.name}</Heading>
+            <p className="product-kind">{names.kind}</p>
+            <p className="product-line">{names.line}</p>
+          </header>
 
-        {missing.length > 0 && <div className="notice" role="alert"><p>{t.gone} <strong>{missing.map((m) => m.sku).join(', ')}</strong></p><p>{t.goneNote}</p></div>}
+          {missing.length > 0 && <div className="notice" role="alert"><p>{t.gone} <strong>{missing.map((m) => m.sku).join(', ')}</strong></p><p>{t.goneNote}</p></div>}
 
-        {product.choices ? (
-          <fieldset className="options">
-            <legend>{t.colour}</legend>
-            {product.choices.map((c) => (
-              <Option key={c.sku} name={`${id}-colour`} checked={checkedSku(0) === c.sku} onChange={() => pick(0, c.sku)} gone={left(c.sku) === 0}
-                label={choiceName(language, product.id, [c.sku])} swatch={<ChoiceSwatch choice={c} />} />
-            ))}
-          </fieldset>
-        ) : (
-          <section aria-labelledby={`${id}-build`} className="builder"
-            onPointerEnter={reach} onFocus={reach} onTouchStart={reach}>
-            <Section className="section-title" id={`${id}-build`}>{t.build}</Section>
-            {PART_KINDS.map((kind, i) => (
-              <PartGroup key={kind} product={product} kind={kind} name={`${id}-${kind}`} value={checkedSku(i)} left={left} onPick={(sku) => pick(i, sku)} />
-            ))}
-          </section>
-        )}
+          {product.choices ? (
+            <fieldset className="options">
+              <legend>{t.colour}</legend>
+              {product.choices.map((c) => (
+                <Option key={c.sku} name={`${id}-colour`} checked={checkedSku(0) === c.sku} onChange={() => pick(0, c.sku)} gone={left(c.sku) === 0}
+                  label={choiceName(language, product.id, [c.sku])} swatch={<ChoiceSwatch choice={c} />} />
+              ))}
+            </fieldset>
+          ) : (
+            <section aria-labelledby={`${id}-build`} className="builder"
+              onPointerEnter={reach} onFocus={reach} onTouchStart={reach}>
+              <Section className="section-title" id={`${id}-build`}>{t.build}</Section>
+              {PART_KINDS.map((kind, i) => (
+                <PartGroup key={kind} product={product} kind={kind} name={`${id}-${kind}`} value={checkedSku(i)} left={left} onPick={(sku) => pick(i, sku)} />
+              ))}
+            </section>
+          )}
 
-        <div className="buy">
-          <div className="buy-price">
-            <strong>{money(language, price)}</strong> <span className="buy-tax">{t.tax}</span>
-            <span className="buy-choice">{product.builder ? skus.map((s, i) => partName(language, PART_KINDS[i]!, s, product.id)).join(', ') : choiceName(language, product.id, skus)}</span>
+          <div className="buy">
+            <div className="buy-price">
+              <strong>{money(language, price)}</strong> <span className="buy-tax">{t.tax}</span>
+              <span className="buy-choice">{product.builder ? skus.map((s, i) => partName(language, PART_KINDS[i]!, s, product.id)).join(', ') : choiceName(language, product.id, skus)}</span>
+            </div>
+            <button type="button" className="button buy-button" disabled={out.length > 0 || open}
+              onClick={() => { const ok = cart.add(product.id, skus); setAdded(ok); say(ok ? words.cart.addedNote(names.name) : words.cart.full); openCart() }}>
+              {out.length ? t.soldOut : added ? t.added : t.add}
+            </button>
+            {!live().rules.open && <p className="buy-note">{live().rules.closedNote[language] || words.closed}</p>}
+            {out.length > 0 && <p className="buy-note" role="status">{t.soldOutChoice(out.map((s) => skuName(language, s)).join(', '))}</p>}
+            {!out.length && fewest <= shop.stockNote && <p className="buy-note">{t.few(fewest)}</p>}
           </div>
-          <button type="button" className="button buy-button" disabled={out.length > 0 || open}
-            onClick={() => { const ok = cart.add(product.id, skus); setAdded(ok); say(ok ? words.cart.addedNote(names.name) : words.cart.full); openCart() }}>
-            {out.length ? t.soldOut : added ? t.added : t.add}
-          </button>
-          {!live().rules.open && <p className="buy-note">{live().rules.closedNote[language] || words.closed}</p>}
-          {out.length > 0 && <p className="buy-note" role="status">{t.soldOutChoice(out.map((s) => skuName(language, s)).join(', '))}</p>}
-          {!out.length && fewest <= shop.stockNote && <p className="buy-note">{t.few(fewest)}</p>}
+          {out.length === 1 && info?.email && <Alert key={out[0]} sku={out[0]!} />}
+          <p className="hidden" aria-live="polite">{priceNote}</p>
+          <p className="share"><button type="button" className="plain save" aria-pressed={isSaved} onClick={() => toggleSaved(product.id, signedIn)}><HeartIcon />{isSaved ? t.saved : t.save}</button></p>
+          {product.builder && (
+            <p className="share"><button type="button" className="plain" onClick={() => void share()}>{t.share}</button>
+              <span role="status">{shared === 'yes' ? t.shared : shared === 'no' ? t.shareFailed : ''}</span></p>
+          )}
+          <p className="honest">{words.honest}</p>
+          {reached && <div className="early" aria-hidden="true">{PART_KINDS.flatMap((k) => product.builder![k].map((p) => p.sku)).map((sku) => <Photo key={sku} skus={[sku]} alt="" sizes={STAGE_SIZES} eager />)}</div>}
         </div>
-        {out.length === 1 && info?.email && <Alert key={out[0]} sku={out[0]!} />}
-        <p className="hidden" aria-live="polite">{priceNote}</p>
-        <p className="share"><button type="button" className="plain save" aria-pressed={isSaved} onClick={() => toggleSaved(product.id, signedIn)}><HeartIcon />{isSaved ? t.saved : t.save}</button></p>
-        {product.builder && (
-          <p className="share"><button type="button" className="plain" onClick={() => void share()}>{t.share}</button>
-            <span role="status">{shared === 'yes' ? t.shared : shared === 'no' ? t.shareFailed : ''}</span></p>
-        )}
-        <p className="honest">{words.honest}</p>
-        {reached && <div className="early" aria-hidden="true">{PART_KINDS.flatMap((k) => product.builder![k].map((p) => p.sku)).map((sku) => <Photo key={sku} skus={[sku]} alt="" sizes={STAGE_SIZES} eager />)}</div>}
       </div>
 
       <div className="product-facts">

@@ -1,9 +1,8 @@
-import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import sharp from 'sharp'
-import { card, watch } from './help'
+import { card, totp, watch } from './help'
 
 /** One shop, three people: a customer, someone from the staff and the owner. Every step is done in the browser, as they would do it.
     The tests build on each other. Payments go to a stand-in for Stripe, letters to a letter box on this computer. */
@@ -38,16 +37,6 @@ async function go(page: Page, path: string) {
   await page.goto('about:blank')
   await page.goto(path)
   await page.waitForSelector('html[data-ready]')
-}
-
-/** The code an authenticator app shows (RFC 6238). */
-function totp(secret: string) {
-  const bits = [...secret.replace(/\s/g, '')].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('')
-  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)))
-  const count = Buffer.alloc(8)
-  count.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)))
-  const h = createHmac('sha1', key).update(count).digest()
-  return String((h.readUInt32BE(h[19]! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0')
 }
 
 test.beforeAll(async ({ browser }: { browser: Browser }) => {
@@ -172,7 +161,7 @@ test('a customer creates an account, confirms the address and buys with the code
   await page.getByRole('button', { name: 'I have a discount code' }).click()
   await page.getByLabel('Discount code').fill('welcome10')
   await page.getByRole('button', { name: 'Apply' }).click()
-  await expect(page.getByText('WELCOME10 is taken off.')).toBeVisible()
+  await expect(page.getByText('WELCOME10 is applied.')).toBeVisible()
   await shot(page, 'customer-3-checkout')
   const amount = /\$([\d.]+)/.exec((await page.locator('.summary .buy-button').textContent())!)![1]!
   await page.locator('.summary .buy-button').click()
@@ -182,6 +171,7 @@ test('a customer creates an account, confirms the address and buys with the code
   await expect(page.locator('[data-order-state=paid]')).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('main')).toContainText('12 rue des Pins')
   await expect(page.locator('main')).toContainText(`$${amount}`)
+  await expect(page.locator('main')).toContainText('Discount code WELCOME10')
   order = { number: (await page.locator('.order-number').first().textContent())!.trim(), link: page.url().replace(/^https?:\/\/[^/]+/, '') }
   await shot(page, 'customer-4-paid')
   const letter = await letterFor(CUSTOMER, new RegExp(order.number))
@@ -225,6 +215,18 @@ test('someone from the staff accepts the invitation, prepares and sends the orde
   await page.getByRole('button', { name: 'Save and tell the customer' }).click()
   await expect(page.locator('.team-head .tag')).toHaveText('Sent')
   await shot(page, 'staff-2-order')
+  // On a slow line someone searches, or changes the list, before the first list is there. The last question counts.
+  await page.route('**/api/team/orders?**', async (route) => { await new Promise((done) => setTimeout(done, 900)); await route.continue() })
+  await go(page, '/staff/orders?list=cancelled')
+  await page.getByRole('searchbox').fill(order.number)
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page.getByRole('link', { name: order.number })).toBeVisible()
+  await go(page, '/staff/orders?list=sent')
+  await page.getByRole('link', { name: 'Cancelled' }).click()
+  await expect(page.getByText('No orders here.')).toBeVisible()
+  await page.waitForTimeout(1200)
+  await expect(page.getByRole('link', { name: order.number })).toHaveCount(0)
+  await page.unroute('**/api/team/orders?**')
   await go(page, '/staff/settings')
   await expect(page.getByText('Only an owner can do this.')).toBeVisible()
   await go(page, '/staff/stock?search=brant')
@@ -339,8 +341,18 @@ test('the customer changes password and address, turns on two steps, and gets ba
   await expect(page.getByText('sign in with your new address')).toBeVisible()
 
   await go(page, '/en/account')
+  // No connection: the page says that it did not work, and nobody believes to be signed out.
+  await page.route('**/api/account/sign-out', (route) => route.abort())
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page).toHaveURL(/\/en$/)
+  await expect(page.getByRole('alert').filter({ hasText: /./ })).toBeVisible()
+  await page.unroute('**/api/account/sign-out')
+  // On a shared computer: press the button and leave the page in the same moment.
+  await page.evaluate(() => {
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Sign out')!.click()
+    location.href = '/robots.txt'
+  })
+  await page.waitForURL('**/robots.txt')
+  await expect.poll(async () => ((await (await page.request.get('/api/account')).json()) as { me: unknown }).me).toBeNull()
   await go(page, '/en/forgot')
   await page.getByLabel('Email address').fill(next)
   await page.getByRole('button', { name: 'Send me the link' }).click()
@@ -399,6 +411,9 @@ test('every page of the panel and the account works on a small phone and with a 
       await who.setViewportSize({ width: 360, height: 740 })
       const over = await who.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       if (over > 0) found.push(`${path} is ${over} px too wide on a phone`)
+      // Tables that stack on a phone show every column and button.
+      const cut = await who.locator('.table.is-stack').evaluateAll((all) => all.filter((t) => t.scrollWidth > t.clientWidth + 1).length)
+      if (cut) found.push(`${path} has a table that is cut off on a phone`)
       if (process.env.PICTURES && /order\?|\/staff$|part=orders/.test(path)) await shot(who, `phone${path.replace(/\W+/g, '-').slice(0, 30)}`)
       await who.setViewportSize({ width: 1280, height: 720 })
     }
@@ -483,6 +498,7 @@ test('the owner pauses the shop, reads the reports and the activity, and puts ev
   await owner.getByRole('link', { name: 'Activity' }).click()
   await expect(owner.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible()
   await expect(owner.locator('tbody')).toContainText('Sam Staff')
+  expect(await owner.locator('tbody').innerText(), 'internal numbers').not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
   await shot(owner, 'owner-7-activity')
   await owner.getByRole('link', { name: 'Customers' }).click()
   await owner.getByRole('link', { name: 'Carla Customer' }).click()

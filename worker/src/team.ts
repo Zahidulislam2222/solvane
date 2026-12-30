@@ -22,7 +22,7 @@ team.use('*', async (c, next) => {
   const who = c.get('me')?.account
   // The same answer for strangers and for customers.
   if (!who || who.role === 'customer') return c.json({ error: 'sign-in' }, 401)
-  if (await limited(c, c.env.LIMIT_READ, `team:${who.id}`)) return c.json({ error: 'slow-down' }, 429)
+  if (await limited(c, c.env.LIMIT_TEAM, `team:${who.id}`)) return c.json({ error: 'slow-down' }, 429)
   if (c.get('rules').twoStepForTeam && !who.totp_on) return c.json({ error: 'two-step-needed' }, 403)
   return next()
 })
@@ -286,17 +286,17 @@ team.get('/reviews', async (c) => {
 })
 team.post('/reviews/:id', async (c) => {
   const input = await read(c, z.strictObject({ state: z.enum(['shown', 'hidden']), answer: z.string().trim().max(1000) }))
-  const row = input && await c.env.DB.prepare('UPDATE review SET state = ?, answer = ? WHERE id = ? RETURNING id').bind(input.state, input.answer, c.req.param('id')).first()
+  const row = input && await c.env.DB.prepare('UPDATE review SET state = ?, answer = ? WHERE id = ? RETURNING product_id').bind(input.state, input.answer, c.req.param('id')).first<{ product_id: string }>()
   if (!row) return c.json({ error: 'not-found' }, 404)
-  await act(c.env.DB, me(c).name, `review-${input!.state}`, c.req.param('id')).run()
+  await act(c.env.DB, me(c).name, `review-${input!.state}`, c.req.param('id'), productName('en', row.product_id)).run()
   return c.json({ ok: true })
 })
 
 /** The writer asked for it, or it must not stay at all. Hiding keeps the text; this does not. */
 team.post('/reviews/:id/delete', async (c) => {
-  const row = await c.env.DB.prepare('DELETE FROM review WHERE id = ? RETURNING id').bind(c.req.param('id')).first()
+  const row = await c.env.DB.prepare('DELETE FROM review WHERE id = ? RETURNING product_id').bind(c.req.param('id')).first<{ product_id: string }>()
   if (!row) return c.json({ error: 'not-found' }, 404)
-  await act(c.env.DB, me(c).name, 'review-deleted', c.req.param('id')).run()
+  await act(c.env.DB, me(c).name, 'review-deleted', c.req.param('id'), productName('en', row.product_id)).run()
   return c.json({ ok: true })
 })
 
