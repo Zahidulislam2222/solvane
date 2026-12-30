@@ -1,7 +1,7 @@
 // Weekly copy of the database, and the way back.
 //   node tools/backup.mjs export  --local | --remote [--config file]     encrypted copy into backups/
 //   node tools/backup.mjs restore <file> --local | --remote [--config file]     into an EMPTY database, then deletes what is overdue
-// The password is read from BACKUP_PASSWORD (kept in CREDENTIALS.md). Copies older than four weeks are removed.
+// The password is read from BACKUP_PASSWORD (never in Git). Copies older than four weeks are removed.
 import { execFileSync } from 'node:child_process'
 import { createCipheriv, createDecipheriv, randomBytes, scryptSync } from 'node:crypto'
 import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -49,7 +49,7 @@ try {
     open.setAuthTag(all.subarray(28, 44))
     writeFileSync(plain, Buffer.concat([open.update(all.subarray(44)), open.final()]))
     wrangler('execute', 'DB', '--file', plain, '--yes')
-    // Before anyone uses it: orders that should be gone by now are deleted again (criterion A16).
+    // Before anyone uses it: orders that should be gone by now are deleted again.
     wrangler('execute', 'DB', '--yes', '--command', [
       // The same order as cleanup() in worker/src/timer.ts: ending an order first lets the trigger return its stock.
       `UPDATE orders SET state = 'expired' WHERE delete_after <= ${now} AND state = 'waiting'`,

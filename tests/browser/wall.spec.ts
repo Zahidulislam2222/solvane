@@ -24,7 +24,7 @@ test('a frame opens in place and closes back into its frame, with the focus on i
   expect(seen.problems).toEqual([])
 })
 
-test('the picture leaves its frame soon after the click, even when no 3D file arrives (A1)', async ({ page }) => {
+test('the picture leaves its frame soon after the click, even when no 3D file arrives', async ({ page }) => {
   await page.route('**/models/**', () => { /* never answers */ })
   await page.goto('/en')
   await page.waitForSelector('html[data-ready]')
@@ -47,7 +47,7 @@ test('the picture leaves its frame soon after the click, even when no 3D file ar
     }
   })
   expect(times.moved).toBeGreaterThan(0)
-  // Only a guard against a big slowdown: test browsers draw by software. The real limit of A1 (100 ms) is measured
+  // Only a guard against a big slowdown: test browsers draw by software. The real goal of 100 ms is measured
   // on a graphics card with tools/first-movement.mjs, not proven here.
   console.log(`moved after ${Math.round(times.moved)} ms, open after ${Math.round(times.done)} ms`)
   expect(times.moved).toBeLessThan(500)
@@ -129,7 +129,7 @@ test('filters live in the address and the light filter shows a fitting lens', as
   expect(seen.problems).toEqual([])
 })
 
-test('a colour picked on the wall is the colour that opens, and "+" adds it without leaving (A20)', async ({ page }) => {
+test('a colour picked on the wall is the colour that opens, and "+" adds it without leaving', async ({ page }) => {
   await page.goto('/en')
   await page.waitForSelector('html[data-ready]')
   const brant = card(page, 'brant')

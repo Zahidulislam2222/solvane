@@ -21,14 +21,14 @@ describe('catalogue', () => {
       for (const n of names) for (const w of photos.widths) expect(existsSync(`public/photos/${photos.version}/${n}-${w}.webp`), `${n}-${w}`).toBe(true)
     }
   })
-  it('has models inside the size limit that are the files on disk (A5)', () => {
+  it('has models inside the size limit that are the files on disk', () => {
     for (const [id, m] of Object.entries(MODELS)) {
       expect(statSync(`public${m.file}`).size, id).toBe(m.bytes)
       expect(m.bytes).toBeLessThanOrEqual(modelRules.maxBytes)
       expect(m.triangles).toBeLessThanOrEqual(modelRules.maxTriangles)
     }
   })
-  it('gives every part of every model a finish (A18)', () => {
+  it('gives every part of every model a finish', () => {
     for (const p of PRODUCTS) {
       const parts = [...modelRules.parts[sizes.products[p.id as 'brant'].type as 'goggle']].sort()
       for (const c of p.choices ?? []) expect(Object.keys(lookOf(p, [c.sku])).sort()).toEqual(parts)
@@ -45,7 +45,7 @@ describe('catalogue', () => {
       expect(l.lightPercent, id).toBeLessThanOrEqual(range[l.category]![1])
     }
   })
-  it('lens facts follow the lens, not the product (R15)', () => {
+  it('lens facts follow the lens, not the product', () => {
     expect(lensOf('fulmar', ['fulmar-lens-dawn', 'fulmar-frame-ink', 'fulmar-strap-ink'])?.category).toBe(1)
     expect(lensOf('fulmar', ['fulmar-lens-ember', 'fulmar-frame-ink', 'fulmar-strap-ink'])?.category).toBe(3)
   })
@@ -57,7 +57,7 @@ describe('catalogue', () => {
   })
 })
 
-describe('names in both languages (A13)', () => {
+describe('names in both languages', () => {
   it.each(['en', 'fr'] as const)('%s names every colour and part', (lang) => {
     for (const sku of allSkus()) expect(skuName(lang, sku)).not.toContain(sku)
     for (const p of PRODUCTS) for (const c of p.choices ?? []) expect(choiceName(lang, p.id, [c.sku])).not.toContain(c.sku)

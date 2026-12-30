@@ -1,9 +1,6 @@
-# Security pre-commit template — copy to any repo root, then run: pre-commit install
-# Layer 2 of the AI-code security pipeline (see README.md): agent-agnostic (catches Claude Code,
-# Codex, Cursor, and manual edits alike, because everything funnels through git).
-#
-# Requirements on this machine (already installed):
-#   gitleaks (winget), bandit + pre-commit (pip), semgrep (WSL Ubuntu)
+# Checks before every commit: leaked keys, Python scripts, unsafe code patterns.
+# Needs gitleaks, bandit and pre-commit, and Semgrep behind the wrapper named below. Without them the commit stops.
+# GitHub runs the same scanners again, see .github/workflows/security.yml.
 
 repos:
   - repo: local

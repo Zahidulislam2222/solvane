@@ -6,7 +6,7 @@ const fulmar = products.find((p) => p.id === 'fulmar')!
 const parts = fulmar.builder!
 const group = (page: import('@playwright/test').Page, name: string) => page.getByRole('group', { name, exact: true })
 
-test('all 48 goggles: picture, 3D and price agree (A25, A26)', async ({ page }) => {
+test('all 48 goggles: picture, 3D and price agree', async ({ page }) => {
   test.setTimeout(300_000)
   await noHint(page)
   await page.goto('/en/products/fulmar')
@@ -53,7 +53,7 @@ test('parts picked in quick succession all stay picked', async ({ page }) => {
   expect(lost).toEqual([])
 })
 
-test('a choice changes picture, price, lens facts and address, by keyboard, and says the new price once (A25, A28, A29)', async ({ page }) => {
+test('a choice changes picture, price, lens facts and address, by keyboard, and says the new price once', async ({ page }) => {
   await page.goto('/en/products/fulmar')
   await page.waitForSelector('html[data-ready]')
   await page.waitForLoadState('networkidle')
@@ -77,7 +77,7 @@ test('a choice changes picture, price, lens facts and address, by keyboard, and 
   expect(took).toBeLessThan(100)
 })
 
-test('a shared address opens the same goggle; an unknown part is named and stays named (A28)', async ({ page, context }) => {
+test('a shared address opens the same goggle; an unknown part is named and stays named', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   const [lens, frame, strap] = [parts.lens[2]!.sku, parts.frame[1]!.sku, parts.strap[2]!.sku]
   await page.goto(`/en/products/fulmar?lens=${lens}&frame=${frame}&strap=${strap}`)

@@ -39,7 +39,7 @@ export interface PaymentGateway {
   verify(body: string, signature: string): Promise<{ id: string; type: string; session: PaymentSession | null }>
 }
 
-/** Own field name: other projects on the same Stripe test account read "order_id". */
+/** An own field name, so nothing else on the same Stripe account reads it by accident. */
 export const ORDER_FIELD = 'solvane_order'
 /** The local shop, the test shop and the live shop can share one Stripe account. Each listens to its own messages only. */
 export const SITE_FIELD = 'solvane_site'

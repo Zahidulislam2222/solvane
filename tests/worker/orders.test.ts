@@ -8,7 +8,7 @@ import { BUILD_A, BUILD_B, buy, CONTACT, db, env, FakePay, input, left, line, SE
 const MINUTE = 60_000
 const order = async (id: string) => (await orderById(db, id))!
 
-describe('taking stock (A11, A27)', () => {
+describe('taking stock', () => {
   it('sells the last piece once with 20 buyers at the same moment', async () => {
     await stock({ 'brant-ink': 1 })
     const pay = new FakePay()
@@ -62,7 +62,7 @@ describe('taking stock (A11, A27)', () => {
   })
 })
 
-describe('the same checkout twice (A10)', () => {
+describe('the same checkout twice', () => {
   it('makes one order and one payment page', async () => {
     await stock({ 'tern-gold': 5 })
     const pay = new FakePay()
@@ -123,7 +123,7 @@ describe('Stripe says no, or says nothing', () => {
   })
 })
 
-describe('timer and payment meet (A10, A11)', () => {
+describe('timer and payment meet', () => {
   const start = async (pieces: number) => {
     await stock({ 'plover-ink': pieces })
     const pay = new FakePay()
@@ -188,7 +188,7 @@ describe('timer and payment meet (A10, A11)', () => {
   })
 })
 
-describe('the owner changes an order (A12)', () => {
+describe('the owner changes an order', () => {
   it('cancels once and gives the stock back once', async () => {
     await stock({ 'tern-gold': 5 })
     const pay = new FakePay()
@@ -202,7 +202,22 @@ describe('the owner changes an order (A12)', () => {
   })
 })
 
-describe('deleting personal data (A16)', () => {
+describe('deleting personal data', () => {
+  it('takes the names of the team out of the lists that stay, after 180 days', async () => {
+    const at = Date.now()
+    const ago = (days: number) => at - days * 86_400_000
+    await stock({ 'brant-ink': 5 })
+    await db.batch([
+      db.prepare("INSERT INTO stock_change (sku_id, delta, reason, who, created_at) VALUES ('brant-ink', 1, 'counted', 'Old Name', ?)").bind(ago(181)),
+      db.prepare("INSERT INTO stock_change (sku_id, delta, reason, who, created_at) VALUES ('brant-ink', 2, 'counted', 'New Name', ?)").bind(ago(179)),
+      db.prepare("INSERT INTO shop_rules (version, value, who, created_at) VALUES (1, '{}', 'Old Name', ?), (2, '{}', 'New Name', ?)").bind(ago(181), ago(179)),
+    ])
+    await cleanup(db, at)
+    const names = async (table: string) => (await db.prepare(`SELECT who FROM ${table} ORDER BY created_at`).all<{ who: string }>()).results.map((r) => r.who)
+    expect(await names('stock_change')).toEqual(['team', 'New Name'])
+    expect(await names('shop_rules')).toEqual(['team', 'New Name'])
+    expect(await left('brant-ink')).toBe(8)
+  })
   it('deletes emails and orders after 30 days, and never an order that still holds stock', async () => {
     await stock({ 'tern-gold': 5 })
     const pay = new FakePay()
@@ -223,7 +238,7 @@ describe('deleting personal data (A16)', () => {
   })
 })
 
-describe('reading an order (A12)', () => {
+describe('reading an order', () => {
   it('needs the secret of exactly this order', async () => {
     await stock()
     const pay = new FakePay()

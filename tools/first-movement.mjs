@@ -1,5 +1,5 @@
 /* global performance, requestAnimationFrame, getComputedStyle */
-// How long after a click the picture really moves (A1), on this computer's graphics card. Needs a running shop.
+// How long after a click the picture really moves, on this computer's graphics card. Needs a running shop.
 //   node tools/first-movement.mjs [address] [rounds]
 import { chromium } from 'playwright'
 

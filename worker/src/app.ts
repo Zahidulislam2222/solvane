@@ -86,7 +86,7 @@ export function createApp(parts: Parts = {}) {
     } catch {
       return c.json({ error: 'signature' }, 400)
     }
-    // Other projects use the same test account. Their messages are answered and forgotten.
+    // Something else may use the same Stripe account. Its messages are answered and forgotten.
     const orderId = event.session?.orderId
     if (!orderId) return c.json({ ok: true, ignored: true })
     await db.prepare('INSERT OR IGNORE INTO stripe_event (event_id, type, received_at) VALUES (?, ?, ?)').bind(event.id, event.type, now).run()
