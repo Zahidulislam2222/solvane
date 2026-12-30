@@ -143,7 +143,7 @@ export function TwoStep({ me, onCodes }: { me: Self; onCodes?: (there: boolean) 
           const proof = await proofNow(password)
           if (me.twoStep) { await ask('/account/two-step/off', send({ proof })); await reload() } else setSetup(await ask<{ secret: string; link: string }>('/account/two-step/start', send({ proof })).catch(async (e: unknown) => {
             // Turned on somewhere else in the meantime: show it as it is.
-            if (e instanceof ApiError && e.code === 'already') await reload()
+            if (e instanceof ApiError && e.code === 'already') { setPassword(''); await reload() }
             throw e
           }))
           setPassword('')
