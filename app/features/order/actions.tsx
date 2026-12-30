@@ -21,7 +21,7 @@ export function OrderActions({ order, link, onChange }: { order: OrderView; link
       {order.canCancel && (<>
         <p><button type="button" className="button is-quiet" disabled={busy} onClick={() => setSure(true)}>{t.cancel}</button></p>
         <Sure open={sure} title={t.cancelSure} text={t.cancelText} yes={t.cancelYes} no={t.cancelNo} busy={busy} onNo={() => setSure(false)} onYes={() => { setSure(false); step('cancel') }} /></>)}
-      {order.returnUntil !== null && !order.returns.some((r) => r.state === 'asked' || r.state === 'approved') && <Return order={order} link={link} onChange={onChange} />}
+      {order.returnUntil !== null && order.lines.some((l) => l.canReturn > 0) && !order.returns.some((r) => r.state === 'asked' || r.state === 'approved') && <Return order={order} link={link} onChange={onChange} />}
       {products.map((x) => <Review key={x} product={x} first={(order.name ?? '').split(' ')[0]!} link={link} onChange={onChange} />)}
       {order.state !== 'expired' && order.account !== 'other' && (
         <section><h2>{order.account === 'mine' ? t.kept : t.keepTitle}</h2>
@@ -52,12 +52,12 @@ function Return({ order, link, onChange }: { order: OrderView; link: OrderLink; 
       }}>
         <p>{t.returnUntil(day(language, order.returnUntil!))}</p>
         <fieldset className="stack is-tight"><legend>{t.returnWhat}</legend>
-          {order.lines.map((l) => {
+          {order.lines.filter((l) => l.canReturn > 0).map((l) => {
             const name = `${productName(language, l.product)} (${choiceName(language, l.product, l.skus)})`
             return (
               <p key={l.line} className="pick"><label htmlFor={`back-${l.line}`}>{name}</label>
                 <select id={`back-${l.line}`} aria-label={t.returnCount(name)} value={counts[l.line] ?? 0} onChange={(e) => { setCounts({ ...counts, [l.line]: Number(e.target.value) }); setNone(false) }}>
-                  {Array.from({ length: l.qty + 1 }, (_, i) => <option key={i} value={i}>{i}</option>)}</select></p>
+                  {Array.from({ length: l.canReturn + 1 }, (_, i) => <option key={i} value={i}>{i}</option>)}</select></p>
             )
           })}
         </fieldset>

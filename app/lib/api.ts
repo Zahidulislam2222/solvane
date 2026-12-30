@@ -52,7 +52,8 @@ export type OrderView = {
   /** Products of this order that have a review already. Null: reviews are not possible (yet). */
   reviewed: string[] | null
   account: 'none' | 'mine' | 'other' | 'free'
-  lines: { line: number; product: string; skus: string[]; qty: number; unit: number }[]
+  /** `canReturn`: how many pieces are not back yet. Whether a return is possible at all says `returnUntil`. */
+  lines: { line: number; product: string; skus: string[]; qty: number; unit: number; canReturn: number }[]
 }
 export type ReviewList = { count: number; average: number; reviews: { name: string; stars: number; text: string; language: Language; answer: string; created_at: number }[] }
 export type OrderLink = { id: string; key: string }

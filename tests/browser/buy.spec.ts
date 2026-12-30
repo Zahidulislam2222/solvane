@@ -118,7 +118,7 @@ test('the order page needs its link, and shows items, total and mode in both lan
     return r.fulfill({ json: {
       ...plain, number: 'S-1234', state, created: Date.now(), mode: 'delivery', area: 'H2X', language: 'en', email: null, subtotal: 16900, discount: 0, delivery: 700,
       taxes: [{ id: 'gst', amount: 880 }, { id: 'qst', amount: 1756 }], total: 20236, deleted: Date.now() + 30 * 86_400_000,
-      lines: [{ line: 0, product: 'fulmar', skus: ['fulmar-lens-ember', 'fulmar-frame-chalk', 'fulmar-strap-ink'], qty: 1, unit: 16900 }],
+      lines: [{ line: 0, product: 'fulmar', skus: ['fulmar-lens-ember', 'fulmar-frame-chalk', 'fulmar-strap-ink'], qty: 1, unit: 16900, canReturn: 0 }],
     } })
   })
   await page.goto('/en/order#id=1&key=secret')
@@ -182,7 +182,7 @@ test('a try that was paid already leads to its order, and a changed cart is kept
   await page.getByRole('button', { name: 'Go to checkout' }).click()
   await page.route('**/api/checkout', (r) => r.fulfill({ status: 409, json: { error: 'attempt-paid', order: { id: 'o1', key: 'k1' } } }))
   const order = (skus: string[]) => ({ ...plain, number: 'S-1', state: 'paid', created: Date.now(), mode: 'pickup', area: null, language: 'en', email: null, subtotal: 14500, discount: 0,
-    delivery: 0, taxes: [], total: 14500, deleted: Date.now() + 1e9, lines: [{ line: 0, product: 'merlin', skus, qty: 1, unit: 14500 }] })
+    delivery: 0, taxes: [], total: 14500, deleted: Date.now() + 1e9, lines: [{ line: 0, product: 'merlin', skus, qty: 1, unit: 14500, canReturn: 0 }] })
   await page.route('**/api/orders/o1', (r) => r.fulfill({ json: order(['merlin-ink']) }))
   await fillWho(page)
   await page.locator('.summary .buy-button').click()
@@ -219,4 +219,21 @@ test('a slow total is never shown as the price to pay', async ({ page }) => {
   await page.getByLabel('Postal code').fill('H2X 1Y4')
   await expect(pay).toBeDisabled()
   await expect(pay).toHaveText('Pay $156.37 with a test card', { timeout: 10_000 })
+})
+
+test('the return form offers only what is not back yet, and is gone when nothing is left', async ({ page }) => {
+  const skus = [['brant-ink'], ['tern-gold']]
+  let can = [1, 0]
+  await page.route('**/api/orders/**', (r) => r.fulfill({ json: {
+    ...plain, number: 'SV-BACK2222', state: 'closed', created: Date.now(), mode: 'pickup', area: null, language: 'en', email: null, subtotal: 55600, discount: 0, delivery: 0, taxes: [], total: 55600,
+    deleted: Date.now() + 1e9, returnUntil: Date.now() + 1e8, returns: [{ state: 'received', answer: 'Fine', created: Date.now() }],
+    lines: ['brant', 'tern'].map((product, i) => ({ line: i + 1, product, skus: skus[i], qty: 2, unit: 13900, canReturn: can[i] })) } }))
+  await page.goto('/en/order#id=o1&key=k1')
+  await page.getByText('Send something back', { exact: true }).click()
+  await expect(page.getByRole('combobox', { name: /^How many: / })).toHaveCount(1)
+  await expect(page.getByRole('combobox', { name: /^How many: Brant/ }).locator('option')).toHaveText(['0', '1'])
+  can = [0, 0]
+  await page.reload()
+  await expect(page.getByText('Your return arrived.')).toBeVisible()
+  await expect(page.getByText('Send something back', { exact: true })).toHaveCount(0)
 })
