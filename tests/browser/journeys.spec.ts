@@ -430,7 +430,7 @@ test('every page of the panel and the account works on a small phone and with a 
       const over = await who.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       if (over > 0) found.push(`${path} is ${over} px too wide on a phone`)
       // Tables that stack on a phone show every column and button.
-      const cut = await who.locator('.table.is-stack').evaluateAll((all) => all.filter((t) => t.scrollWidth > t.clientWidth + 1).length)
+      const cut = await who.locator('.table').evaluateAll((all) => all.filter((t) => t.scrollWidth > t.clientWidth + 1).length)
       if (cut) found.push(`${path} has a table that is cut off on a phone`)
       if (process.env.PICTURES && /order\?|\/staff$|part=orders/.test(path)) await shot(who, `phone${path.replace(/\W+/g, '-').slice(0, 30)}`)
       await who.setViewportSize({ width: 1280, height: 720 })

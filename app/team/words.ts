@@ -45,6 +45,10 @@ export function settingsChange(before: Rules, after: Rules): string {
   if (before.lowStock !== after.lowStock) list.push(`warning from ${after.lowStock} left`)
   if (other(before.pickup, after.pickup)) list.push('pickup text')
   if (other(before.closedNote, after.closedNote)) list.push('text while closed')
-  const text = list.join(', ') || 'saved without a change'
-  return text.length > 120 ? `${text.slice(0, 117)}...` : text
+  // The shop keeps 120 letters. What does not fit is counted, never cut in the middle of a word.
+  for (let shown = list.length; shown > 0; shown--) {
+    const text = list.slice(0, shown).join(', ') + (shown < list.length ? ` and ${list.length - shown} more` : '')
+    if (text.length <= 120) return text
+  }
+  return 'saved without a change'
 }

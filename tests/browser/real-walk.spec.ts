@@ -412,11 +412,29 @@ test('08 customer: an account, wrong input, address, saved product', async () =>
   await page.getByRole('button', { name: 'Show the password' }).click()
   await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text')
   await page.getByRole('button', { name: 'Create the account' }).click()
-  await expect(page.getByText('This address has an account already.')).toBeVisible()
+  // One connection may create 15 accounts a day. After many runs on one day, a customer of an earlier run goes on, with a password link from the owner.
+  const limit = page.getByText('That was a lot for one day. Try again tomorrow, or write to us.')
+  await expect(page.getByText('This address has an account already.').or(limit)).toBeVisible()
   await page.getByLabel('Email address').fill(state.customer.email)
+  const answer = page.waitForResponse('**/api/account/sign-up')
   await page.getByRole('button', { name: 'Create the account' }).click()
+  await answer
+  const hello = page.getByRole('heading', { level: 1, name: /^Hello / })
+  await expect(hello.or(limit)).toBeVisible()
+  const isNew = await hello.isVisible()
+  if (!isNew) {
+    const { owner } = pages
+    await go(owner, '/staff/customers?search=cleo-')
+    const older = owner.locator('tbody tr').first()
+    state.customer = { name: (await older.getByRole('link').textContent())!.trim(), email: (await older.locator('td').nth(1).textContent())!.trim(), password: phrase() }
+    save()
+    await older.getByRole('link').click()
+    await owner.getByRole('button', { name: 'Make a link for a new password' }).click()
+    await choosePassword(page, (await owner.locator('.link-once').textContent())!.trim(), state.customer.password)
+    await go(page, '/en/account')
+  }
   await expect(page.getByRole('heading', { level: 1, name: `Hello ${state.customer.name}` })).toBeVisible()
-  for (const [part, text] of [['orders', 'No orders yet.'], ['saved', 'Nothing saved yet.'], ['messages', 'You have not written to us yet.']] as const) {
+  for (const [part, text] of isNew ? [['orders', 'No orders yet.'], ['saved', 'Nothing saved yet.'], ['messages', 'You have not written to us yet.']] as const : []) {
     await go(page, `/en/account?part=${part}`)
     await expect(page.getByText(text)).toBeVisible()
   }
@@ -1001,7 +1019,7 @@ test('21 owner: reports, file for bookkeeping, activity', async () => {
   const [download] = await Promise.all([owner.waitForEvent('download'), owner.getByRole('link', { name: /^Download all orders/ }).click()])
   const text = readFileSync(await download.path(), 'utf8')
   for (const o of [state.order, state.pickup, state.guest]) expect(text).toContain(o.number)
-  for (const secret of ['Cleo', 'example.com', 'rue des Pins']) expect(text).not.toContain(secret)
+  for (const secret of [state.customer.name, 'example.com', 'rue des Pins']) expect(text).not.toContain(secret)
   await shot(owner, '21-owner-reports')
   await go(owner, '/staff/activity')
   for (const word of [state.staff.name, state.order.number, code()]) await expect(owner.locator('tbody')).toContainText(word)
@@ -1035,7 +1053,7 @@ test('22 every page of panel and account: accessible, no broken value, fits a sm
         const over = await who.evaluate(() => document.documentElement.scrollWidth - innerWidth)
         if (over > 0) found.push(`${name} is ${over} px too wide at ${width}`)
         // Tables that stack on a phone show every column and button.
-        const cut = await who.locator('.table.is-stack').evaluateAll((all) => all.filter((t) => t.scrollWidth > t.clientWidth + 1).length)
+        const cut = await who.locator('.table').evaluateAll((all) => all.filter((t) => t.scrollWidth > t.clientWidth + 1).length)
         if (cut) found.push(`${name} has a table that is cut off at ${width}`)
       }
       const small = await new AxeBuilder({ page: who }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
@@ -1113,6 +1131,6 @@ test('24 owner puts everything back; nothing went wrong quietly', async () => {
   for (const [who, s] of Object.entries(seen)) {
     // Refused requests belong to the walk: wrong passwords, closed doors, wrong codes.
     expect(s.problems.filter((p) => !/status of 4\d\d|checkout\.stripe|js\.stripe|stripe\.com/.test(p)), who).toEqual([])
-    expect(s.outside.filter((u) => !/stripe\.(com|network)|hcaptcha\.com|link\.com|google/.test(u)), who).toEqual([])
+    expect(s.outside.filter((u) => !u.startsWith('https://checkout.stripe.com/')), who).toEqual([])
   }
 })

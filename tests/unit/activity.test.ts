@@ -23,6 +23,8 @@ describe('the activity list speaks plainly', () => {
     expect(settingsChange(STANDARD_RULES, next)).toBe('reviews off, free delivery from $500.00, days for returns 21')
     expect(settingsChange(STANDARD_RULES, STANDARD_RULES)).toBe('saved without a change')
     const all = { ...next, open: false, staffRefunds: false, twoStepForTeam: true, lowStock: 9, pickup: { en: 'a', fr: 'b' }, closedNote: { en: 'a', fr: 'b' }, banner: { on: true, text: { en: 'a', fr: 'b' } } }
-    expect(settingsChange(STANDARD_RULES, all).length).toBeLessThanOrEqual(120)
+    const text = settingsChange(STANDARD_RULES, all)
+    expect(text.length).toBeLessThanOrEqual(120)
+    expect(text).toMatch(/^orders off, .*, [^,]+ and \d more$/)
   })
 })

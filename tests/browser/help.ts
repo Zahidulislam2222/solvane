@@ -13,13 +13,18 @@ export async function fillWho(page: Page) {
 }
 export const stage = (page: Page) => page.locator('.stage-view')
 
-/** Collects everything that must never happen quietly: script errors, blocked content, requests to other sites. */
+/** Collects everything that must never happen quietly: script errors, blocked content, requests to other sites.
+    What another site's own page asks for, such as Stripe's payment page, is not ours. The step to that page is. */
 export function watch(page: Page) {
   const problems: string[] = []
   const outside: string[] = []
   page.on('pageerror', (e) => problems.push(e.message))
   page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()) })
-  page.on('request', (r) => { const u = new URL(r.url()); if (/^http/.test(u.protocol) && u.hostname !== OWN) outside.push(r.url()) })
+  page.on('request', (r) => {
+    const u = new URL(r.url())
+    const ours = !/^http/.test(page.url()) || new URL(page.url()).hostname === OWN
+    if (ours && /^http/.test(u.protocol) && u.hostname !== OWN) outside.push(r.url())
+  })
   return { problems, outside }
 }
 

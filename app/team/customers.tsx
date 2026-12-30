@@ -21,8 +21,8 @@ export default function Customers() {
       <form className="row" role="search" onSubmit={(e) => { e.preventDefault(); setQuery(typed.trim() ? { search: typed.trim() } : {}) }}>
         <label className="hidden" htmlFor="customer-search">Search customers</label><input id="customer-search" type="search" placeholder="Name or email" value={typed} onChange={(e) => setTyped(e.target.value)} /><button className="button is-quiet">Search</button></form>
       {!data ? <p role="status">{error ? 'This did not work. Try again in a moment.' : 'One moment'}</p> : data.customers.length ? (
-        <div className="table"><table><thead><tr><th>Name</th><th>Email</th><th className="num">Orders in 30 days</th><th className="num">Spent</th><th>Last seen</th></tr></thead>
-          <tbody>{data.customers.map((c) => <tr key={c.id}><td><Link to={`/staff/customer?id=${c.id}`}><strong>{c.name}</strong></Link>{!c.active && <span className="tag"> Locked</span>}</td><td>{c.email}</td><td className="num">{c.orders}</td><td className="num">{cash(c.spent)}</td><td>{when(c.seen_at)}</td></tr>)}</tbody></table></div>
+        <div className="table is-stack"><table><thead><tr><th>Name</th><th>Email</th><th className="num">Orders in 30 days</th><th className="num">Spent</th><th>Last seen</th></tr></thead>
+          <tbody>{data.customers.map((c) => <tr key={c.id}><td><Link to={`/staff/customer?id=${c.id}`}><strong>{c.name}</strong></Link>{!c.active && <span className="tag"> Locked</span>}</td><td>{c.email}</td><td className="num" data-label="Orders in 30 days">{c.orders}</td><td className="num" data-label="Spent">{cash(c.spent)}</td><td data-label="Last seen">{when(c.seen_at)}</td></tr>)}</tbody></table></div>
       ) : <Empty>{search ? 'Nobody found.' : 'Nobody has an account yet.'}</Empty>}
       {me.role === 'owner' && <Forget onDone={() => void reload()} />}
     </Page>
