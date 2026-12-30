@@ -32,6 +32,15 @@ describe('who may do what', () => {
     expect((await staff.get('/api/team/today')).sales).toBeUndefined()
     expect((await owner.get('/api/team/today')).sales.days).toHaveLength(30)
   })
+  it('the warning about a missing email service is gone once the service is there', async () => {
+    const owner = await person('owner')
+    await db.batch([['emails-wait-no-email-service', 'emails'], ['emails-full', '2026-12-31']].map(([k, d]) => db.prepare('INSERT INTO notice (kind, detail, created_at) VALUES (?, ?, 1)').bind(k, d)))
+    const kinds = async (c: typeof owner) => ((await c.get('/api/team/today')).notices as { kind: string }[]).map((n) => n.kind).sort()
+    expect(await kinds(owner)).toEqual(['emails-full'])
+    const without = client(undefined, { RESEND_API_KEY: undefined })
+    without.cookie = owner.cookie
+    expect(await kinds(without as typeof owner)).toEqual(['emails-full', 'emails-wait-no-email-service'])
+  })
   it('the team has its own limit of requests, apart from the visitors, and not a small one', async () => {
     await person('staff')
     const enter = async (more: Partial<Env>) => { const c = client(undefined, more); await c.post('/api/account/sign-in', { email: 'staff@example.com', proof: PROOF }); return c }
@@ -185,7 +194,7 @@ describe('sending something back', () => {
   it('from the request to the shelf and the refund', async () => {
     await stock({ 'fulmar-frame-chalk': 5, 'brant-ink': 5 })
     const pay = new FakePay()
-    const { id, staff, ask } = await closed(pay)
+    const { id, staff, ask, key } = await closed(pay)
     expect((await ask([{ line: 1, qty: 1 }])).status).toBe(409) // not handed over yet
     await staff.post(`/api/team/orders/${id}/finish`, {})
     expect((await ask([{ line: 1, qty: 3 }])).status).toBe(409)
@@ -205,6 +214,13 @@ describe('sending something back', () => {
     expect(Math.abs(returns[0].value - goods * 1.14975)).toBeLessThan(2)
     expect(rest).toBe((await orderById(db, id))!.total)
     expect((await ask([{ line: 1, qty: 2 }])).status).toBe(409) // only one is left to send back
+    const view = async () => ((await (await client(pay).send(`/api/orders/${id}`, { headers: key })).json()) as { lines: { line: number; canReturn: number }[] }).lines.map((l) => [l.line, l.canReturn])
+    expect(await view()).toEqual([[1, 1], [2, 0]])
+    // A refused return does not count: the piece is still with the customer.
+    expect((await ask([{ line: 1, qty: 1 }])).status).toBe(200)
+    const second = (await staff.get('/api/team/returns')).returns.find((x: { id: string }) => x.id !== r.id)
+    expect((await staff.post(`/api/team/returns/${second.id}`, { step: 'refuse', answer: 'No', restock: false })).status).toBe(200)
+    expect(await view()).toEqual([[1, 1], [2, 0]])
   })
   it('ends after the days the owner chose', async () => {
     await stock()

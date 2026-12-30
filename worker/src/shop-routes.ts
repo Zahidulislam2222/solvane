@@ -6,7 +6,7 @@ import { quote } from '../../shared/pricing'
 import { emailReady, shop } from './env'
 import { field, limited, PERSON, read, sendSoon, type App, type Ctx } from './http'
 import { answer, messagesOf, openThread, threadByKey, TOPICS } from './messages'
-import { askReturn, cancel, refundsOf, returnsOf, returnUntil, reviewKey } from './order-work'
+import { askReturn, cancel, refundsOf, returnsOf, returnUntil, reviewKey, sentBack } from './order-work'
 import { checkout, endSession, orderById, readOrder, settle, shortages, stockOf } from './orders'
 import { cleanCode, findCode } from './rules'
 
@@ -76,6 +76,7 @@ async function showOrder(c: Ctx) {
   const [refunds, returns, { results: reviewed }] = await Promise.all([refundsOf(db, o.id), returnsOf(db, o.id),
     db.prepare('SELECT product_id FROM review WHERE order_id = ?').bind(o.id).all<{ product_id: string }>()])
   const until = returnUntil(o, live().rules.returnDays)
+  const back = sentBack(returns)
   const me = c.get('me')?.account
   return c.json({
     number: o.number, state: o.state, created: o.created_at, mode: o.mode, area: o.postal_area, language: o.language, email: emailReady(c.env) ? email : null,
@@ -86,7 +87,7 @@ async function showOrder(c: Ctx) {
     canCancel: o.state === 'paid', returnUntil: until && Date.now() <= until ? until : null,
     reviewed: live().rules.reviews && o.state === 'closed' ? reviewed.map((r) => r.product_id) : null,
     account: !me ? 'none' : o.account_id === me.id ? 'mine' : o.account_id ? 'other' : 'free',
-    lines: rows.map((l) => ({ line: l.line_no, product: l.product_id, skus: l.choice.split(','), qty: l.qty, unit: l.unit_price })),
+    lines: rows.map((l) => ({ line: l.line_no, product: l.product_id, skus: l.choice.split(','), qty: l.qty, unit: l.unit_price, canReturn: l.qty - (back.get(l.line_no) ?? 0) })),
   })
 }
 shopRoutes.get('/orders/:id', showOrder)

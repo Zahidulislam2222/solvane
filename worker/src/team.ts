@@ -53,7 +53,8 @@ team.get('/today', async (c) => {
     db.prepare("SELECT COUNT(*) AS n FROM thread WHERE state = 'open'"),
     db.prepare("SELECT COUNT(*) AS n FROM review WHERE state = 'waiting'"),
     db.prepare('SELECT s.sku_id, s.available, (SELECT COUNT(*) FROM stock_alert a WHERE a.sku_id = s.sku_id) AS n FROM stock s WHERE available <= ? ORDER BY available, sku_id LIMIT 12').bind(c.get('rules').lowStock),
-    db.prepare('SELECT id AS n, kind, detail, created_at FROM notice ORDER BY created_at DESC LIMIT 20'),
+    // Once the email service is connected, the warning that it is missing is no longer true.
+    db.prepare("SELECT id AS n, kind, detail, created_at FROM notice WHERE NOT (?1 AND kind = 'emails-wait-no-email-service') ORDER BY created_at DESC LIMIT 20").bind(emailReady(c.env) ? 1 : 0),
     db.prepare('SELECT answers AS n, spent FROM guide_spend WHERE period = ?').bind(new Date(now).toISOString().slice(0, 7)),
   ])
   const n = (r: typeof prepare) => r!.results[0]?.n ?? 0

@@ -98,13 +98,18 @@ export async function finishRefunds(env: Env, pay: PaymentGateway, now: number) 
 /** Until when something may be sent back. Counted from the day it was handed over, and never past the day the order is deleted. */
 export const returnUntil = (o: OrderRow, days: number) => (o.state === 'closed' && o.closed_at && days ? Math.min(o.closed_at + days * DAY, o.delete_after) : null)
 type ReturnLine = { line: number; qty: number }
+/** How many pieces of each line are back already. A return that was refused does not count. */
+export function sentBack(returns: ReturnRow[]) {
+  const back = new Map<number, number>()
+  for (const r of returns) if (r.state === 'received') for (const l of JSON.parse(r.lines) as ReturnLine[]) back.set(l.line, (back.get(l.line) ?? 0) + l.qty)
+  return back
+}
 export async function askReturn(db: D1Database, o: OrderRow, days: number, wanted: ReturnLine[], reason: string, note: string, now: number): Promise<'ok' | 'late' | 'lines' | 'open'> {
   const until = returnUntil(o, days)
   if (!until || now > until) return 'late'
   const [lines, before] = await Promise.all([linesOf(db, o.id), returnsOf(db, o.id)])
   if (before.some((r) => r.state === 'asked' || r.state === 'approved')) return 'open'
-  const back = new Map<number, number>()
-  for (const r of before) if (r.state === 'received') for (const l of JSON.parse(r.lines) as ReturnLine[]) back.set(l.line, (back.get(l.line) ?? 0) + l.qty)
+  const back = sentBack(before)
   const fits = wanted.length > 0 && new Set(wanted.map((w) => w.line)).size === wanted.length
     && wanted.every((w) => { const l = lines.find((x) => x.line_no === w.line); return l && w.qty >= 1 && w.qty <= l.qty - (back.get(w.line) ?? 0) })
   if (!fits) return 'lines'
