@@ -101,6 +101,47 @@ test.beforeAll(async ({ browser }) => {
 test.afterEach(async () => { for (const who of ['owner', 'staff', 'customer'] as const) if (pages[who]) await pages[who].context().storageState({ path: jar(who) }) })
 test.afterAll(async () => { for (const p of Object.values(pages)) await p.context().close() })
 
+/** Prices, texts and settings as the test shop always has them. Also before the first step: an earlier run may have been stopped half way. */
+async function usual(owner: Page) {
+  await go(owner, '/staff/product?id=brant')
+  await owner.locator('#price').fill('129')
+  for (const l of ['en', 'fr'] as const) await owner.locator(`#line-${l}`).fill(NAMES[l].product.brant.line)
+  await owner.getByRole('button', { name: 'Save', exact: true }).click()
+  await saved(owner)
+  await go(owner, '/staff/product?id=fulmar')
+  await owner.locator('#fulmar-lens-dawn').fill('25')
+  await owner.getByRole('button', { name: 'Save', exact: true }).click()
+  await saved(owner)
+  await go(owner, '/staff/settings')
+  for (const [k, v] of Object.entries({ 'fee-montreal': '7', 'fee-near': '11', 'fee-quebec': '16', 'free-from': '300', 'return-days': '14', low: '5', 'pickup-en': 'Pickup point in Montreal. We tell you when your order is ready.', 'pickup-fr': 'Point de retrait à Montréal. Nous vous avisons quand la commande est prête.' })) await owner.locator(`#${k}`).fill(v)
+  await owner.getByLabel('Show a line at the top').uncheck()
+  await owner.getByLabel('Staff may cancel paid orders and pay money back').check()
+  await owner.getByRole('button', { name: 'Save the settings' }).click()
+  await settingsSaved(owner)
+  // Own products, codes and helpers of stopped runs.
+  for (;;) {
+    await go(owner, '/staff/products')
+    await expect(owner.locator('tbody tr').first()).toBeVisible()
+    const left = owner.locator('tr', { hasText: 'Added here, with photos' }).filter({ hasText: 'On the wall' })
+    if (!(await left.count())) break
+    await left.first().getByRole('link').click()
+    await owner.getByRole('checkbox', { name: 'Hangs on the wall' }).uncheck()
+    await owner.getByRole('button', { name: 'Save', exact: true }).click()
+    await saved(owner)
+  }
+  await go(owner, '/staff/offers')
+  await expect(owner.getByRole('heading', { name: 'Make a code' })).toBeVisible()
+  await owner.getByLabel('Any two sunglasses for one price').check()
+  await owner.getByLabel('Price for two, before tax').fill('239')
+  await owner.getByRole('button', { name: 'Save the offer' }).click()
+  await saved(owner)
+  const on = owner.getByRole('button', { name: /^Switch off WALK-/ })
+  for (let n = await on.count(); n > 0; n--) {
+    await on.first().click()
+    await expect(on).toHaveCount(n - 1)
+  }
+}
+
 test('01 owner: wrong password, right password, today', async () => {
   const { owner: page } = pages
   await go(page, '/staff')
@@ -174,6 +215,7 @@ test('03 staff: no owner screens, neither in the menu nor by address', async () 
 
 test('04 owner: every setting, wrong input, and what visitors then see in both languages', async () => {
   const { owner, visitor } = pages
+  await usual(owner)
   await go(owner, '/staff/settings')
   const button = owner.getByRole('button', { name: 'Save the settings' })
   await owner.locator('#fee-montreal').fill('abc')
@@ -1048,30 +1090,20 @@ test('24 owner puts everything back; nothing went wrong quietly', async () => {
   await owner.getByRole('checkbox', { name: 'Hangs on the wall' }).uncheck()
   await owner.getByRole('button', { name: 'Save', exact: true }).click()
   await saved(owner)
-  await go(owner, '/staff/product?id=brant')
-  await owner.locator('#price').fill('129')
-  for (const l of ['en', 'fr'] as const) await owner.locator(`#line-${l}`).fill(NAMES[l].product.brant.line)
-  await owner.getByRole('button', { name: 'Save', exact: true }).click()
-  await saved(owner)
-  await go(owner, '/staff/product?id=fulmar')
-  await owner.locator('#fulmar-lens-dawn').fill('25')
-  await owner.getByRole('button', { name: 'Save', exact: true }).click()
-  await saved(owner)
-  await go(owner, '/staff/settings')
-  for (const [k, v] of Object.entries({ 'fee-montreal': '7', 'fee-near': '11', 'fee-quebec': '16', 'free-from': '300', 'return-days': '14', low: '5', 'pickup-en': 'Pickup point in Montreal. We tell you when your order is ready.', 'pickup-fr': 'Point de retrait à Montréal. Nous vous avisons quand la commande est prête.' })) await owner.locator(`#${k}`).fill(v)
-  await owner.getByLabel('Show a line at the top').uncheck()
-  await owner.getByLabel('Staff may cancel paid orders and pay money back').check()
-  await owner.getByRole('button', { name: 'Save the settings' }).click()
-  await settingsSaved(owner)
-  await go(owner, '/staff/offers')
+  await usual(owner)
   for (const c of [code(), `${code()}-20`]) {
-    await owner.getByRole('button', { name: `Switch off ${c}`, exact: true }).click()
     await expect(owner.getByRole('button', { name: `Switch on ${c}`, exact: true })).toBeVisible()
   }
   await go(owner, '/staff/people')
   const row = owner.locator('tr', { hasText: state.staff.email })
-  await row.getByRole('button', { name: 'Switch off' }).click()
-  await owner.locator('dialog.sure[open]').getByRole('button', { name: 'Switch off' }).click()
+  await expect(row).toBeVisible()
+  // Also helpers of runs that were stopped half way.
+  const active = owner.locator('tr', { hasText: /staff-\w+@example\.com/ }).getByRole('button', { name: 'Switch off' })
+  for (let n = await active.count(); n > 0; n--) {
+    await active.first().click()
+    await owner.locator('dialog.sure[open]').getByRole('button', { name: 'Switch off' }).click()
+    await expect(active).toHaveCount(n - 1)
+  }
   await expect(row.getByRole('button', { name: 'Switch on' })).toBeVisible()
   await go(staff, '/staff/orders')
   await expect(staff.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()

@@ -235,6 +235,24 @@ test('someone from the staff accepts the invitation, prepares and sends the orde
   await page.getByRole('button', { name: /^Save: \d+ becomes \d+/ }).click()
   await expect(page.getByText(/: \d+ is now \d+\./)).toBeVisible()
   await shot(page, 'staff-3-stock')
+  // Letters and ticks stay from the first moment. They do not wait for the address, which follows a little later.
+  const low = page.getByLabel(/Only what runs low/)
+  expect(await low.evaluate((box: HTMLInputElement) => { box.click(); return box.checked }), 'the tick, right after the click').toBe(true)
+  await expect(page).toHaveURL(/low=1/)
+  await low.uncheck()
+  const search = page.locator('#stock-search')
+  await search.fill('')
+  expect(await search.evaluate((field: HTMLInputElement) => {
+    const write = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    for (const letter of 'tern gold') { write.call(field, field.value + letter); field.dispatchEvent(new Event('input', { bubbles: true })) }
+    return field.value
+  }), 'every letter of quick typing').toBe('tern gold')
+  await expect(page).toHaveURL(/search=tern\+gold$/)
+  await expect(search).toHaveValue('tern gold')
+  // The menu leads to the whole list again, also from here.
+  await page.getByRole('link', { name: 'Stock', exact: true }).click()
+  await expect(search).toHaveValue('')
+  await expect(page).toHaveURL(/\/staff\/stock$/)
 })
 
 test('the customer follows the order, asks a question and gets the answer', async () => {

@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
 import { useQuery } from '../lib/browser'
 import { Field, useAction } from '../ui/form'
 import { Empty, Page, Problem, team, teamMeta, unsure, useTeam, when } from './kit'
@@ -13,17 +14,23 @@ export default function Stock() {
   const { data, error, reload } = useTeam<Data>('/stock')
   const [open, setOpen] = useState<string | null>(null)
   const [done, setDone] = useState('')
-  const search = query.get('search') ?? ''
-  const onlyLow = query.get('low') === '1'
-  const change = (next: { search?: string; low?: boolean }) => {
-    const [s, l] = [next.search ?? search, next.low ?? onlyLow]
-    setQuery({ ...(s && { search: s }), ...(l && { low: '1' }) }, { replace: true })
+  // What was typed or ticked shows at once. The address follows a moment later, and must not take a letter back.
+  const [chosen, setChosen] = useState<{ search: string; onlyLow: boolean } | null>(null)
+  const { key, state } = useLocation()
+  const own = Boolean((state as { typed?: boolean } | null)?.typed)
+  // Another way here, such as the menu: the address decides again.
+  useEffect(() => { if (!own) setChosen(null) }, [key, own])
+  const { search, onlyLow } = chosen ?? { search: query.get('search') ?? '', onlyLow: query.get('low') === '1' }
+  const change = (next: { search?: string; onlyLow?: boolean }) => {
+    const now = { search, onlyLow, ...next }
+    setChosen(now)
+    setQuery({ ...(now.search && { search: now.search }), ...(now.onlyLow && { low: '1' }) }, { replace: true, state: { typed: true } })
   }
   const parts = data?.parts.filter((p) => (!onlyLow || p.left <= data.low) && `${p.name} ${p.sku}`.toLowerCase().includes(search.toLowerCase().trim())) ?? []
   return (
     <Page title="Stock" ready={Boolean(data)} error={error}>
       <div className="row"><Field id="stock-search" type="search" label="Search" value={search} onChange={(e) => change({ search: e.target.value })} />
-        <label className="tick"><input type="checkbox" checked={onlyLow} onChange={(e) => change({ low: e.target.checked })} />Only what runs low ({data?.low} or less)</label></div>
+        <label className="tick"><input type="checkbox" checked={onlyLow} onChange={(e) => change({ onlyLow: e.target.checked })} />Only what runs low ({data?.low} or less)</label></div>
       <p role="status">{done}</p>
       {parts.length ? (
         <div className="table is-stack"><table><thead><tr><th>Part</th><th className="num">Can be sold</th><th className="num">In open orders</th><th className="num">Customers waiting</th><th><span className="hidden">Change</span></th></tr></thead>
