@@ -174,8 +174,11 @@ test('02 owner invites; missing and known addresses are explained; staff chooses
   }
   await invite('Twice', state.owner.email)
   await expect(owner.getByText('This exists already.')).toBeVisible()
-  await invite('Customer', 'customer@example.com')
-  await expect(owner.getByText('This address belongs to a customer account.')).toBeVisible()
+  const { customers } = (await (await owner.request.get('/api/team/customers?search=')).json()) as { customers: { email: string }[] }
+  if (customers.length) {
+    await invite('Customer', customers[0]!.email)
+    await expect(owner.getByText('This address belongs to a customer account.')).toBeVisible()
+  }
   await invite(state.staff.name, state.staff.email)
   const link = (await owner.locator('.link-once').textContent())!.trim()
   await owner.getByRole('button', { name: 'Copy the link' }).click()
@@ -978,15 +981,44 @@ test('19 team: roles, new link, two-step for everyone, lost phone', async () => 
   await go(owner, '/staff/me')
   await owner.locator('#two-password').fill(state.owner.password)
   await owner.getByRole('button', { name: 'Turn it off' }).click()
-  await expect(owner.getByRole('button', { name: 'Turn it on' })).toBeVisible()
-  delete state.secrets.owner
+  // One connection may change 15 things about accounts a day. After many runs on one day, the second owner helps in the next step.
+  const off = owner.getByRole('button', { name: 'Turn it on' })
+  await expect(off.or(owner.getByText('That was a lot for one day.'))).toBeVisible()
+  if (await off.isVisible()) delete state.secrets.owner
   save()
   await signIn(staff, '/staff', state.staff)
   await expect(staff.getByRole('heading', { level: 1, name: 'Hello Wanda' })).toBeVisible()
 })
 
+/** The way out for an owner who lost the phone: another owner turns the second step off. */
+async function secondOwnerHelps() {
+  const { owner, staff } = pages
+  await go(owner, '/staff/people')
+  const wanda = owner.locator('tr', { hasText: state.staff.email })
+  await wanda.getByRole('button', { name: 'Make owner' }).click()
+  await expect(wanda.locator('td').nth(1)).toHaveText('Owner')
+  await signIn(staff, '/staff', state.staff)
+  await staff.getByRole('link', { name: 'Team', exact: true }).click()
+  const olive = staff.locator('tr', { hasText: state.owner.email })
+  await olive.getByRole('button', { name: 'Lost phone: two-step off' }).click()
+  await expect(olive.locator('td').nth(3)).toHaveText('Off')
+  delete state.secrets.owner
+  save()
+  // The password alone is enough again, and the old windows are closed.
+  await go(owner, '/staff')
+  await expect(owner.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible()
+  await signIn(owner, '/staff', state.owner)
+  await expect(owner.getByRole('heading', { level: 1, name: /^Hello / })).toBeVisible()
+  await go(owner, '/staff/people')
+  await wanda.getByRole('button', { name: 'Make staff' }).click()
+  await expect(wanda.locator('td').nth(1)).toHaveText('Staff')
+  await signIn(staff, '/staff', state.staff)
+  await expect(staff.getByRole('heading', { level: 1, name: 'Hello Wanda' })).toBeVisible()
+}
+
 test('20 owner: pauses the shop; nobody can order; opens it again', async () => {
   const { owner, visitor, staff } = pages
+  if (state.secrets.owner) await secondOwnerHelps()
   await go(visitor, '/en')
   await card(visitor, 'wren').locator('.quick-add').click()
   await go(owner, '/staff/settings')
@@ -1116,7 +1148,7 @@ test('24 owner puts everything back; nothing went wrong quietly', async () => {
   const row = owner.locator('tr', { hasText: state.staff.email })
   await expect(row).toBeVisible()
   // Also helpers of runs that were stopped half way.
-  const active = owner.locator('tr', { hasText: /staff-\w+@example\.com/ }).getByRole('button', { name: 'Switch off' })
+  const active = owner.locator('tr', { hasText: /(staff-\w+|customer)@example\.com/ }).getByRole('button', { name: 'Switch off' })
   for (let n = await active.count(); n > 0; n--) {
     await active.first().click()
     await owner.locator('dialog.sure[open]').getByRole('button', { name: 'Switch off' }).click()

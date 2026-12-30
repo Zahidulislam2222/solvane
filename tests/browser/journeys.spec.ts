@@ -426,7 +426,7 @@ test('every page of the panel and the account works on a small phone and with a 
       const { violations } = await new AxeBuilder({ page: who }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
       found.push(...violations.map((v) => `${path} ${v.id}: ${v.nodes[0]!.target.join()}`))
       if (/undefined|NaN|\[object/.test(await who.locator('main').innerText())) found.push(`${path} shows a broken value`)
-      await who.setViewportSize({ width: 360, height: 740 })
+      await who.setViewportSize({ width: 320, height: 640 })
       const over = await who.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       if (over > 0) found.push(`${path} is ${over} px too wide on a phone`)
       // Tables that stack on a phone show every column and button.
