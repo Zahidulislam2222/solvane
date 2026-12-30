@@ -9,7 +9,7 @@ export interface Env {
   LIMIT_READ?: RateLimit
   LIMIT_GUIDE?: RateLimit
   LIMIT_SIGN_IN?: RateLimit
-  /** For each person of the team. A page of the panel needs several requests, and packing a pile of orders goes fast. */
+  /** For each person of the team and connection. A page of the panel needs several requests, and packing a pile of orders goes fast. */
   LIMIT_TEAM?: RateLimit
   SITE_URL: string
   SITE_ENV: 'local' | 'test' | 'live'

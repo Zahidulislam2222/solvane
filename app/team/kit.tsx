@@ -42,8 +42,8 @@ export function useTeam<T>(path: string | null) {
   // Someone may search or choose another list while the first one is still on its way. The newest question counts, never the first.
   const turn = useRef(0)
   const reload = useCallback(async () => {
-    if (!path) return
     const mine = ++turn.current
+    if (!path) return
     setError(null)
     try {
       const next = await team<T>(path)

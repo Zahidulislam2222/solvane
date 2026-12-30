@@ -450,6 +450,7 @@ test('10 staff: finds, notes, corrects, prepares and sends the order; no refund 
   await staff.getByRole('link', { name: state.order.number }).click()
   await expect(staff.getByRole('button', { name: /^Refund/ })).toHaveCount(0)
   await expect(staff.getByRole('button', { name: 'Cancel the order' })).toHaveCount(0)
+  await expect(staff.getByRole('button', { name: 'Print the packing slip' })).toBeVisible()
   if (await staff.getByRole('button', { name: 'Mark as prepared' }).count()) {
   await staff.getByLabel('Note for the team').fill('Gift, no invoice')
   await staff.getByRole('button', { name: 'Add the note' }).click()

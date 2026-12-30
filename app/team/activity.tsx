@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { useShop } from '../lib/shop'
 import { useAction } from '../ui/form'
 import { Empty, Page, Problem, team, teamMeta, useTeam, when } from './kit'
 import { aboutOf, ACTION, whoOf, type Entry } from './words'
@@ -7,6 +8,8 @@ export const meta = () => teamMeta('Activity')
 type Data = { activity: (Entry & { id: number; at: number })[]; more: number | null }
 
 export default function Activity() {
+  // Names of the owner's own products may arrive after the list.
+  useShop()
   const { data, setData, error } = useTeam<Data>('/activity')
   const more = useAction()
   return (

@@ -16,6 +16,7 @@ describe('the activity list speaks plainly', () => {
   it('names orders, money and parts', () => {
     expect(aboutOf(entry('refund', 'SV-98BRBAWH', '97.24'))).toEqual({ text: 'SV-98BRBAWH: $97.24', link: '/staff/orders?search=SV-98BRBAWH' })
     expect(aboutOf(entry('stock-changed', 'tern-gold', '+4 Delivery arrived')).text).toBe('Tern (Gold, green): +4 Delivery arrived')
+    expect(aboutOf(entry('stock-changed', 'x-gone-amber', '+4 Delivery arrived')).text).toBe('A product that was deleted: +4 Delivery arrived')
   })
   it('says which settings were changed', () => {
     const next = { ...STANDARD_RULES, reviews: false, returnDays: 21, delivery: { ...STANDARD_RULES.delivery, freeFrom: 50_000 } }

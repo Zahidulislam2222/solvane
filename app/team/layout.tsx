@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { WORDS } from '../../content/ui'
 import { SignInForm } from '../features/account/sign-in-form'
 import { TwoStep } from '../features/account/security'
 import { applyLive, useLive } from '../lib/live'
-import { askMeAgain, signOut, useMe, useMeFailed } from '../lib/me'
+import { askMeAgain, signOut, useMe, useMeFailed, type Self } from '../lib/me'
 import { ShopContext } from '../lib/shop'
-import { ApiError } from '../lib/api'
+import { ApiError, ask } from '../lib/api'
 import { useAction } from '../ui/form'
 import '../ui/pages-more.css'
 import '../ui/team.css'
@@ -29,9 +29,19 @@ export default function TeamLayout() {
   const leave = useAction()
   const shop = useMemo(() => ({ language: 'en' as const, words: WORDS.en, openCart: nothing, say: nothing, version }), [version])
   const inside = Boolean(me && me.role !== 'customer')
+  const twoStep = me?.twoStep
+  const now = useRef({ lock, twoStep })
+  now.current = { lock, twoStep }
   const refresh = useCallback(async () => {
     try {
-      setToday(await team<Today>('/today'))
+      const news = await team<Today>('/today')
+      if (now.current.lock && !now.current.twoStep) {
+        // The shop lets this person in again. Either the rule was taken back, or the recovery codes are on the screen this moment.
+        // They are shown only once, so the page waits until someone says that they are saved.
+        const { me: fresh } = await ask<{ me: Self | null }>('/account')
+        if (fresh?.twoStep && !now.current.twoStep) return
+      }
+      setToday(news)
       setLock(false)
       setProblem(null)
     } catch (e) {
@@ -39,10 +49,10 @@ export default function TeamLayout() {
       else setProblem(e instanceof ApiError ? e.code : 'closed')
     }
   }, [])
-  const twoStep = me?.twoStep
+  // Refused while the page is locked, so it is asked again when the lock opens.
+  useEffect(() => { if (inside && !lock) void team<Parameters<typeof applyLive>[0]>('/shop').then(applyLive, nothing) }, [inside, lock])
   useEffect(() => {
     if (!inside) { setToday(null); return }
-    void team<Parameters<typeof applyLive>[0]>('/shop').then(applyLive, nothing)
     const again = setInterval(() => { if (!document.hidden) void refresh() }, 60_000)
     return () => clearInterval(again)
   }, [inside, refresh])

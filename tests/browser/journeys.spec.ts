@@ -472,6 +472,76 @@ test('a refund whose answer gets lost is not paid twice, and a guest is forgotte
   await expect(page.getByText('There is nothing about this address.')).toBeVisible()
 })
 
+test('two steps for the whole team: the codes stay until they are saved, then the panel is complete', async () => {
+  const { page: owner } = people.owner
+  // A page of its own: its clock is moved forward below.
+  const staff = await people.staff.context.newPage()
+  await staff.clock.install()
+  const start = async (page: Page, password: string) => {
+    await page.locator('#two-password').fill(password)
+    await page.getByRole('button', { name: 'Turn it on' }).click()
+    await page.getByLabel('Code that the app shows now').fill(totp((await page.locator('code.key').textContent())!))
+    await page.getByRole('button', { name: 'Check the code' }).click()
+    await expect(page.locator('.codes li')).toHaveCount(8)
+  }
+  const forAll = async (on: boolean) => {
+    await go(owner, '/staff/settings')
+    await owner.getByLabel('Everyone in the team needs two-step sign-in').setChecked(on)
+    await owner.getByRole('button', { name: 'Save the settings' }).click()
+    await expect(owner.getByText('Saved. The shop follows it now.')).toBeVisible()
+  }
+  await go(owner, '/staff/me')
+  await start(owner, words.owner)
+  await owner.getByRole('button', { name: 'I have saved them' }).click()
+  await forAll(true)
+
+  await go(staff, '/staff/orders')
+  const locked = staff.getByRole('heading', { level: 1, name: 'One step before you go on' })
+  await expect(locked).toBeVisible()
+  await expect(staff.locator('#password-now')).toHaveCount(0)
+  // Without a connection nobody believes to be signed out.
+  await staff.route('**/api/account/sign-out', (route) => route.abort())
+  await staff.getByRole('button', { name: 'Sign out' }).click()
+  await expect(staff.getByRole('alert').filter({ hasText: 'No answer from the shop.' })).toBeVisible()
+  await staff.unroute('**/api/account/sign-out')
+
+  await start(staff, words.staff)
+  // Writing down eight codes takes longer than the minute after which the panel looks for news.
+  for (let i = 0; i < 2; i++) {
+    const news = staff.waitForResponse('**/api/team/today')
+    await staff.clock.fastForward(61_000)
+    await news
+    await staff.waitForTimeout(500)
+    await expect(staff.locator('.codes li')).toHaveCount(8)
+  }
+  // Now everything that was refused before must arrive, also the products the owner added.
+  const products = staff.waitForResponse((r) => r.url().endsWith('/api/team/shop') && r.status() === 200)
+  await staff.getByRole('button', { name: 'I have saved them' }).click()
+  await products
+  await expect(staff.getByRole('heading', { level: 1, name: 'Orders' })).toBeVisible()
+
+  // The owner takes the rule back while someone stands in front of the lock: the panel opens by itself.
+  await go(owner, '/staff/people')
+  const sam = owner.locator('tr', { hasText: 'Sam Staff' })
+  await sam.getByRole('button', { name: 'Lost phone: two-step off' }).click()
+  await expect(sam.locator('td').nth(3)).toHaveText('Off')
+  await go(staff, '/staff/orders')
+  if (await staff.getByRole('button', { name: 'Sign in', exact: true }).or(locked).first().waitFor().then(() => staff.getByRole('button', { name: 'Sign in', exact: true }).count())) {
+    await staff.getByLabel('Email address').fill('sam@example.com')
+    await staff.getByLabel('Password', { exact: true }).fill(words.staff)
+    await staff.getByRole('button', { name: 'Sign in', exact: true }).click()
+  }
+  await expect(locked).toBeVisible()
+  await forAll(false)
+  await staff.clock.fastForward(61_000)
+  await expect(staff.getByRole('heading', { level: 1, name: 'Orders' })).toBeVisible()
+  await go(owner, '/staff/me')
+  await owner.locator('#two-password').fill(words.owner)
+  await owner.getByRole('button', { name: 'Turn it off' }).click()
+  await expect(owner.getByRole('button', { name: 'Turn it on' })).toBeVisible()
+  await staff.close()
+})
+
 test('the owner pauses the shop, reads the reports and the activity, and puts everything back', async () => {
   const [{ page: owner }, { page }] = [people.owner, people.customer]
   await go(owner, '/staff/settings')
