@@ -32,7 +32,7 @@ export default function Customer() {
       <div className="two">
         <section><h2>Contact</h2><p><a href={`mailto:${c.email}`}>{c.email}</a>{!c.confirmed && today?.email && <span className="quiet"> (not confirmed yet)</span>}{c.phone && <><br />{c.phone}</>}</p>
           {c.street && <address>{[c.street, c.unit].filter(Boolean).join(', ')}<br />{c.city} {c.postal}</address>}
-          <p className="quiet">Uses the {c.language === 'fr' ? 'French' : 'English'} shop. Account since {when(c.created_at)}, last seen {when(c.seen_at)}. Two-step sign-in {c.twoStep ? 'on' : 'off'}.</p></section>
+          <p className="quiet">Uses the {c.language === 'fr' ? 'French' : 'English'} shop. Two-step sign-in {c.twoStep ? 'on' : 'off'}.<br />Account since {when(c.created_at)}, last seen {when(c.seen_at)}</p></section>
         <section><h2>Help with the account</h2>
           {link?.link ? <LinkOnce link={link.link} name={c.name} /> : link ? <p role="status">The link is on its way to {c.email}.</p> : (today?.email || owner)
             ? <><p>For someone who cannot get in. Make sure it is really that person.</p><p><button type="button" className="button is-quiet" disabled={busy} onClick={() => void run(async () => setLink(await team(`/customers/${c.id}/password-link`, {})))}>{today?.email ? 'Send a link for a new password' : 'Make a link for a new password'}</button></p></>

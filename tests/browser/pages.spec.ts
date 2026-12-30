@@ -52,6 +52,28 @@ test('the opened product, the cart and a guide result are accessible too', async
   await check()
 })
 
+test('scrolling down a product, the photo never lies over sizes, lens and reviews', async ({ page }) => {
+  const over = async () => {
+    await page.locator('.product-facts').evaluate((e) => e.scrollIntoView({ block: 'end' }))
+    await page.waitForTimeout(300)
+    return page.evaluate(() => {
+      const [photo, facts] = ['.stage', '.product-facts'].map((s) => document.querySelector(s)!.getBoundingClientRect())
+      return Math.max(0, Math.round(photo!.bottom - facts!.top))
+    })
+  }
+  for (const width of [1024, 1280, 1920]) {
+    await page.setViewportSize({ width, height: 720 })
+    await page.goto('/en/products/brant')
+    expect(await over(), `page, ${width} wide`).toBe(0)
+  }
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('/en')
+  await page.locator('[data-product=tern] .frame').click()
+  await expect(page.locator('dialog.opened .product-facts')).toBeAttached()
+  await page.waitForTimeout(1000)
+  expect(await over(), 'opened from the wall').toBe(0)
+})
+
 test('without JavaScript every page still shows its product, price and photo', async ({ browser, baseURL }) => {
   const page = await (await browser.newContext({ javaScriptEnabled: false, baseURL })).newPage()
   await page.goto('/en')

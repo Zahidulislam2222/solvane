@@ -15,9 +15,9 @@ export default function Reports() {
         <SalesNumbers sales={data} />
         <dl className="numbers"><div><dt>GST and QST in these orders</dt><dd>{cash(data.tax)}</dd></div><div><dt>Picked up</dt><dd>{data.pickup} of {data.orders}</dd></div></dl>
         <SalesChart days={data.days} />
-        <section><h2>What sells</h2>{data.products.length ? <div className="table"><table><thead><tr><th>Product</th><th>Colour or parts</th><th className="num">Pieces</th><th className="num">Before discounts and tax</th></tr></thead>
-          <tbody>{data.products.map((p) => <tr key={`${p.product_id}|${p.choice}`}><td><strong>{p.name}</strong></td><td>{p.choiceName}</td><td className="num">{p.qty}</td><td className="num">{cash(p.amount)}</td></tr>)}</tbody></table></div> : <Empty>Nothing sold in the last 30 days.</Empty>}</section>
-        {data.codes.length > 0 && <section><h2>Discount codes used</h2><div className="table"><table><thead><tr><th>Code</th><th className="num">Orders</th><th className="num">Given away</th></tr></thead><tbody>{data.codes.map((c) => <tr key={c.code}><td>{c.code}</td><td className="num">{c.orders}</td><td className="num">{cash(c.given)}</td></tr>)}</tbody></table></div></section>}
+        <section><h2>What sells</h2>{data.products.length ? <div className="table is-stack"><table><thead><tr><th>Product</th><th>Colour or parts</th><th className="num">Pieces</th><th className="num">Before discounts and tax</th></tr></thead>
+          <tbody>{data.products.map((p) => <tr key={`${p.product_id}|${p.choice}`}><td><strong>{p.name}</strong></td><td>{p.choiceName}</td><td className="num" data-label="Pieces">{p.qty}</td><td className="num" data-label="Before discounts and tax">{cash(p.amount)}</td></tr>)}</tbody></table></div> : <Empty>Nothing sold in the last 30 days.</Empty>}</section>
+        {data.codes.length > 0 && <section><h2>Discount codes used</h2><div className="table is-stack"><table><thead><tr><th>Code</th><th className="num">Orders</th><th className="num">Given away</th></tr></thead><tbody>{data.codes.map((c) => <tr key={c.code}><td>{c.code}</td><td className="num" data-label="Orders">{c.orders}</td><td className="num" data-label="Given away">{cash(c.given)}</td></tr>)}</tbody></table></div></section>}
       </>)}
     </Page>
   )

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { card, fillWho, watch } from './help'
 
 /** What the shop answers about an order nobody has touched yet. */
-const plain = { codeDiscount: 0, name: null, address: null, sent: null, carrier: null, tracking: null, refunds: [], returns: [], canCancel: false, returnUntil: null, reviewed: null, account: 'none' }
+const plain = { code: null, codeDiscount: 0, name: null, address: null, sent: null, carrier: null, tracking: null, refunds: [], returns: [], canCancel: false, returnUntil: null, reviewed: null, account: 'none' }
 const total = (page: import('@playwright/test').Page) => page.locator('.summary .is-total dd')
 
 test('cart: the Worker counts the offer; the cart survives a reload (A19, A20)', async ({ page }) => {

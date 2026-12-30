@@ -14,6 +14,6 @@ Values live once in `design/tokens.json`; this page explains their use and never
 - **Parts:** frame card, stage, turn controls, colour choice, part choice, size drawing, lens facts, cart drawer, notice, order state. Reuse before adding.
 - **States for every part:** normal, pressed, loading, sold out, empty, error, no 3D, slow connection.
 - **Facts near the model:** frame width first, then lens, bridge and temple in mm; lens darkness and UV text as two separate lines; "illustrative values, not tested".
-- **Panel (`/staff`):** the same tokens, but a workplace: plain lists, the next step as the one filled button, no motion. Reuse `app/team/kit.tsx`. English only. Tables scroll inside their own box on a phone.
+- **Panel (`/staff`):** the same tokens, but a workplace: plain lists, the next step as the one filled button, no motion. Reuse `app/team/kit.tsx`. English only. On a phone tables stack: class `is-stack`, and `data-label` on every cell whose value does not explain itself.
 - **Phone first:** 360 px wide. The model never takes the page scroll. The sticky buy button never covers controls.
 - **Target:** WCAG 2.2 AA.

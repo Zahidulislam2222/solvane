@@ -57,8 +57,9 @@ export function useFillingIn(me: Self | null | undefined, signedIn: boolean) {
   }, [])
   return signedIn && me === undefined && !over
 }
+/** keepalive: on a shared computer people press this and close the page at once. The request must still arrive, or the next person is signed in. */
 export async function signOut() {
-  await ask('/account/sign-out', send({}))
+  await ask('/account/sign-out', send({}, { keepalive: true }))
   asking = null
   setMe(null)
 }

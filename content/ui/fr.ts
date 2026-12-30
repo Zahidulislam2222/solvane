@@ -10,7 +10,7 @@ export const fr: Words = {
   skip: 'Aller au contenu',
   honest: 'Projet indépendant. Paiements d’essai seulement, rien n’est expédié.',
   closed: 'La boutique ne prend pas de commandes en ce moment. Vous pouvez regarder.',
-  menu: { label: 'Menu principal', sunglasses: 'Lunettes de soleil', goggles: 'Lunettes de neige', guide: 'Trouver sa paire', about: 'À propos', privacy: 'Confidentialité', home: 'Tous les produits', signIn: 'Se connecter', account: 'Compte', help: 'Aide et contact', terms: 'Conditions', saved: 'Produits enregistrés' },
+  menu: { label: 'Menu principal', notice: 'Avis de la boutique', sunglasses: 'Lunettes de soleil', goggles: 'Lunettes de neige', guide: 'Trouver sa paire', about: 'À propos', privacy: 'Confidentialité', home: 'Tous les produits', signIn: 'Se connecter', account: 'Compte', help: 'Aide et contact', terms: 'Conditions', saved: 'Produits enregistrés' },
   meta: {
     home: ['Solvane : des lunettes de soleil et de neige à tourner', 'Ouvrez un cadre et le produit en sort. Tournez-le en 3D, vérifiez sa taille en millimètres, composez vos lunettes de neige.'],
     guide: ['Trouver sa paire, Solvane', 'Quatre questions, jusqu’à trois produits, avec la raison de chacun. Ou posez votre question.'],

@@ -56,7 +56,9 @@ textarea[aria-invalid='true'] { border: 2px solid var(--color-alert); }
 .talk .is-team { background: var(--color-paper); margin: 0 0 0 var(--space-6); border-left: 0.4rem solid var(--color-ink); }
 .talk-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 
+.only-print { display: none; }
 @media print {
+  .only-print { display: block; }
   .top, .foot, .no-print, .skip, .banner { display: none !important; }
   html { background: none; }
 }

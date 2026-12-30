@@ -86,7 +86,7 @@ export const fr: PageWords = {
   checkout: {
     contact: 'Pour qui ?', address: 'À quelle adresse ?', signedIn: (email) => `Connecté avec ${email}`, signIn: 'Vous avez un compte ? Connectez-vous et nous remplissons cette partie.',
     emailUse: 'Nous vous écrivons seulement au sujet de cette commande.', emailUseOff: 'Sert seulement en cas de question sur cette commande.', phoneHint: 'Seulement si le transporteur en a besoin.',
-    code: 'Code de rabais', codeOpen: 'J’ai un code de rabais', apply: 'Appliquer', remove: 'Retirer', codeOn: (code) => `${code} est déduit.`,
+    code: 'Code de rabais', codeOpen: 'J’ai un code de rabais', apply: 'Appliquer', remove: 'Retirer', codeOn: (code) => `${code} est appliqué.`,
     codeProblem: { unknown: 'Nous ne connaissons pas ce code.', over: 'Ce code n’est plus valable.', 'used-up': 'Ce code a déjà été utilisé trop souvent.' }, codeMin: (amount) => `Ce code fonctionne à partir de ${amount} de produits.`,
     priceChanged: 'Un prix a changé pendant votre visite. Voici le nouveau total. S’il vous convient, appuyez de nouveau sur le bouton.', codeGone: 'Le code de rabais ne fonctionne plus et a été retiré. Vérifiez le nouveau total.', paused: 'La boutique ne prend pas de commandes en ce moment. Votre panier est gardé.',
     terms: 'En commandant, vous acceptez nos', termsLink: 'conditions',

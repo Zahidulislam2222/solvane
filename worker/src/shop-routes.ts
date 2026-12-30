@@ -79,7 +79,7 @@ async function showOrder(c: Ctx) {
   const me = c.get('me')?.account
   return c.json({
     number: o.number, state: o.state, created: o.created_at, mode: o.mode, area: o.postal_area, language: o.language, email: emailReady(c.env) ? email : null,
-    subtotal: o.subtotal, discount: o.discount, codeDiscount: o.code_discount, delivery: o.delivery, taxes: JSON.parse(o.taxes) as unknown, total: o.total, deleted: o.delete_after,
+    subtotal: o.subtotal, discount: o.discount, code: o.code, codeDiscount: o.code_discount, delivery: o.delivery, taxes: JSON.parse(o.taxes) as unknown, total: o.total, deleted: o.delete_after,
     name: o.name, address: o.street && [[o.street, o.unit].filter(Boolean).join(', '), `${o.city} ${o.postal}`].join(', '), sent: o.sent_at, carrier: o.carrier, tracking: o.tracking,
     refunds: refunds.filter((r) => r.state !== 'failed').map((r) => ({ amount: r.amount, done: r.state === 'done' })),
     returns: returns.map((r) => ({ state: r.state, answer: r.answer, created: r.created_at })),

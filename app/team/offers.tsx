@@ -16,8 +16,8 @@ export default function Offers() {
       <Problem code={error} /><p role="status">{saved && 'Saved. The shop shows it now.'}</p>
       <section><h2>Discount codes</h2><p>A code is taken off after the two sunglasses offer. It can be used by anyone who knows it.</p>
         <Problem code={act.error} />
-        {data?.codes.length ? <div className="table"><table><thead><tr><th>Code</th><th>Takes off</th><th>From</th><th>Until</th><th className="num">Used</th><th>State</th><th><span className="hidden">Change</span></th></tr></thead>
-          <tbody>{data.codes.map((c) => <tr key={c.code}><td><strong>{c.code}</strong></td><td>{c.kind === 'percent' ? `${c.value}%` : cash(c.value)}</td><td>{c.min ? cash(c.min) : 'any amount'}</td><td>{c.ends_at ? when(c.ends_at) : 'no end'}</td><td className="num">{c.uses}{c.max_uses !== null && ` of ${c.max_uses}`}</td><td>{state(c)}</td>
+        {data?.codes.length ? <div className="table is-stack"><table><thead><tr><th>Code</th><th>Takes off</th><th>From</th><th>Until</th><th className="num">Used</th><th>State</th><th><span className="hidden">Change</span></th></tr></thead>
+          <tbody>{data.codes.map((c) => <tr key={c.code}><td><strong>{c.code}</strong></td><td data-label="Takes off">{c.kind === 'percent' ? `${c.value}%` : cash(c.value)}</td><td data-label="From">{c.min ? cash(c.min) : 'any amount'}</td><td data-label="Until">{c.ends_at ? when(c.ends_at) : 'no end'}</td><td className="num" data-label="Used">{c.uses}{c.max_uses !== null && ` of ${c.max_uses}`}</td><td data-label="State">{state(c)}</td>
             <td><button type="button" className="plain" disabled={act.busy} aria-label={`${c.active ? 'Switch off' : 'Switch on'} ${c.code}`} onClick={() => void act.run(async () => { await team(`/codes/${encodeURIComponent(c.code)}`, { active: !c.active }); await reload() })}>{c.active ? 'Switch off' : 'Switch on'}</button></td></tr>)}</tbody></table></div> : <Empty>No codes yet.</Empty>}</section>
       <NewCode onDone={() => void reload()} />
     </Page>

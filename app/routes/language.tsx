@@ -43,8 +43,12 @@ export default function LanguageLayout() {
   return (
     <ShopContext value={shop}>
       <a className="skip" href="#content">{words.skip}</a>
-      {version > 0 && !open && <p className="banner is-closed">{closedNote[language] || words.closed}</p>}
-      {version > 0 && banner.on && banner.text[language] && <p className="banner">{banner.text[language]}</p>}
+      {version > 0 && (!open || (banner.on && banner.text[language])) && (
+        <aside aria-label={words.menu.notice}>
+          {!open && <p className="banner is-closed">{closedNote[language] || words.closed}</p>}
+          {banner.on && banner.text[language] && <p className="banner">{banner.text[language]}</p>}
+        </aside>
+      )}
       <header className="top">
         <Link className="wordmark" to={`/${language}`} aria-label={`Solvane, ${words.menu.home}`}><Mark />Solvane</Link>
         <nav aria-label={words.menu.label}>

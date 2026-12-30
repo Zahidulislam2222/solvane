@@ -42,7 +42,7 @@ export type ServerQuote = Quote & { short: string[]; code: string | null; codePr
 export type Contact = { name: string; email: string; phone: string | null; street: string | null; unit: string | null; city: string | null }
 export type OrderView = {
   number: string; state: string; created: number; mode: Mode; area: string | null; language: Language; email: string | null
-  subtotal: number; discount: number; codeDiscount: number; delivery: number; taxes: { id: string; amount: number }[]; total: number; deleted: number
+  subtotal: number; discount: number; code: string | null; codeDiscount: number; delivery: number; taxes: { id: string; amount: number }[]; total: number; deleted: number
   name: string | null; address: string | null; sent: number | null; carrier: string | null; tracking: string | null
   refunds: { amount: number; done: boolean }[]
   returns: { state: 'asked' | 'approved' | 'refused' | 'received'; answer: string; created: number }[]

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { renderSVG } from 'uqr'
-import { ask, send } from '../../lib/api'
+import { ApiError, ask, send } from '../../lib/api'
 import { useMe, setMe, type Self } from '../../lib/me'
 import { usePages } from '../../lib/pages'
 import { proofOf, weakness } from '../../lib/password'
@@ -88,7 +88,8 @@ function ChangeEmail({ me }: { me: Self }) {
   )
 }
 
-function TwoStep({ me }: { me: Self }) {
+/** `onCodes`: whether the recovery codes are on the screen or on their way, so that nobody takes the page away. */
+export function TwoStep({ me, onCodes }: { me: Self; onCodes?: (there: boolean) => void }) {
   const w = usePages()
   const t = w.account.security
   const [password, setPassword] = useState('')
@@ -98,6 +99,8 @@ function TwoStep({ me }: { me: Self }) {
   const [copied, setCopied] = useState(false)
   const [sent, setSent] = useState(false)
   const { busy, error, run } = useAction()
+  const there = Boolean(codes) || (Boolean(setup) && busy)
+  useEffect(() => { onCodes?.(there); return () => onCodes?.(false) }, [there, onCodes])
   if (codes) {
     return (
       <section><h2>{t.codesTitle}</h2><p>{t.codes}</p>
@@ -138,7 +141,11 @@ function TwoStep({ me }: { me: Self }) {
         if (stopAt({ 'two-password': !password && w.form.needed })) return
         void run(async () => {
           const proof = await proofNow(password)
-          if (me.twoStep) { await ask('/account/two-step/off', send({ proof })); await reload() } else setSetup(await ask('/account/two-step/start', send({ proof })))
+          if (me.twoStep) { await ask('/account/two-step/off', send({ proof })); await reload() } else setSetup(await ask<{ secret: string; link: string }>('/account/two-step/start', send({ proof })).catch(async (e: unknown) => {
+            // Turned on somewhere else in the meantime: show it as it is.
+            if (e instanceof ApiError && e.code === 'already') { setPassword(''); await reload() }
+            throw e
+          }))
           setPassword('')
         })
       }}>

@@ -1,9 +1,8 @@
-import { createHmac } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import sharp from 'sharp'
-import { card, watch } from './help'
+import { card, totp, watch } from './help'
 
 /** One shop, three people: a customer, someone from the staff and the owner. Every step is done in the browser, as they would do it.
     The tests build on each other. Payments go to a stand-in for Stripe, letters to a letter box on this computer. */
@@ -38,16 +37,6 @@ async function go(page: Page, path: string) {
   await page.goto('about:blank')
   await page.goto(path)
   await page.waitForSelector('html[data-ready]')
-}
-
-/** The code an authenticator app shows (RFC 6238). */
-function totp(secret: string) {
-  const bits = [...secret.replace(/\s/g, '')].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('')
-  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)))
-  const count = Buffer.alloc(8)
-  count.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)))
-  const h = createHmac('sha1', key).update(count).digest()
-  return String((h.readUInt32BE(h[19]! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0')
 }
 
 test.beforeAll(async ({ browser }: { browser: Browser }) => {
@@ -172,7 +161,7 @@ test('a customer creates an account, confirms the address and buys with the code
   await page.getByRole('button', { name: 'I have a discount code' }).click()
   await page.getByLabel('Discount code').fill('welcome10')
   await page.getByRole('button', { name: 'Apply' }).click()
-  await expect(page.getByText('WELCOME10 is taken off.')).toBeVisible()
+  await expect(page.getByText('WELCOME10 is applied.')).toBeVisible()
   await shot(page, 'customer-3-checkout')
   const amount = /\$([\d.]+)/.exec((await page.locator('.summary .buy-button').textContent())!)![1]!
   await page.locator('.summary .buy-button').click()
@@ -182,6 +171,7 @@ test('a customer creates an account, confirms the address and buys with the code
   await expect(page.locator('[data-order-state=paid]')).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('main')).toContainText('12 rue des Pins')
   await expect(page.locator('main')).toContainText(`$${amount}`)
+  await expect(page.locator('main')).toContainText('Discount code WELCOME10')
   order = { number: (await page.locator('.order-number').first().textContent())!.trim(), link: page.url().replace(/^https?:\/\/[^/]+/, '') }
   await shot(page, 'customer-4-paid')
   const letter = await letterFor(CUSTOMER, new RegExp(order.number))
@@ -225,6 +215,18 @@ test('someone from the staff accepts the invitation, prepares and sends the orde
   await page.getByRole('button', { name: 'Save and tell the customer' }).click()
   await expect(page.locator('.team-head .tag')).toHaveText('Sent')
   await shot(page, 'staff-2-order')
+  // On a slow line someone searches, or changes the list, before the first list is there. The last question counts.
+  await page.route('**/api/team/orders?**', async (route) => { await new Promise((done) => setTimeout(done, 900)); await route.continue() })
+  await go(page, '/staff/orders?list=cancelled')
+  await page.getByRole('searchbox').fill(order.number)
+  await page.getByRole('button', { name: 'Search' }).click()
+  await expect(page.getByRole('link', { name: order.number })).toBeVisible()
+  await go(page, '/staff/orders?list=sent')
+  await page.getByRole('link', { name: 'Cancelled' }).click()
+  await expect(page.getByText('No orders here.')).toBeVisible()
+  await page.waitForTimeout(1200)
+  await expect(page.getByRole('link', { name: order.number })).toHaveCount(0)
+  await page.unroute('**/api/team/orders?**')
   await go(page, '/staff/settings')
   await expect(page.getByText('Only an owner can do this.')).toBeVisible()
   await go(page, '/staff/stock?search=brant')
@@ -233,6 +235,30 @@ test('someone from the staff accepts the invitation, prepares and sends the orde
   await page.getByRole('button', { name: /^Save: \d+ becomes \d+/ }).click()
   await expect(page.getByText(/: \d+ is now \d+\./)).toBeVisible()
   await shot(page, 'staff-3-stock')
+  // Letters and ticks stay from the first moment. They do not wait for the address, which follows a little later.
+  const low = page.getByLabel(/Only what runs low/)
+  expect(await low.evaluate((box: HTMLInputElement) => { box.click(); return box.checked }), 'the tick, right after the click').toBe(true)
+  await expect(page).toHaveURL(/low=1/)
+  await low.uncheck()
+  const search = page.locator('#stock-search')
+  await search.fill('')
+  expect(await search.evaluate((field: HTMLInputElement) => {
+    const write = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
+    for (const letter of 'tern gold') { write.call(field, field.value + letter); field.dispatchEvent(new Event('input', { bubbles: true })) }
+    return field.value
+  }), 'every letter of quick typing').toBe('tern gold')
+  await expect(page).toHaveURL(/search=tern\+gold$/)
+  await expect(search).toHaveValue('tern gold')
+  // The menu leads to the whole list again, also from here.
+  await page.getByRole('link', { name: 'Stock', exact: true }).click()
+  await expect(search).toHaveValue('')
+  await expect(page).toHaveURL(/\/staff\/stock$/)
+  await search.fill('brant')
+  await expect(page).toHaveURL(/search=brant$/)
+  await page.goBack()
+  await expect(search).toHaveValue('tern gold')
+  await page.goForward()
+  await expect(search).toHaveValue('brant')
 })
 
 test('the customer follows the order, asks a question and gets the answer', async () => {
@@ -339,8 +365,18 @@ test('the customer changes password and address, turns on two steps, and gets ba
   await expect(page.getByText('sign in with your new address')).toBeVisible()
 
   await go(page, '/en/account')
+  // No connection: the page says that it did not work, and nobody believes to be signed out.
+  await page.route('**/api/account/sign-out', (route) => route.abort())
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page).toHaveURL(/\/en$/)
+  await expect(page.getByRole('alert').filter({ hasText: /./ })).toBeVisible()
+  await page.unroute('**/api/account/sign-out')
+  // On a shared computer: press the button and leave the page in the same moment.
+  await page.evaluate(() => {
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Sign out')!.click()
+    location.href = '/robots.txt'
+  })
+  await page.waitForURL('**/robots.txt')
+  await expect.poll(async () => ((await (await page.request.get('/api/account')).json()) as { me: unknown }).me).toBeNull()
   await go(page, '/en/forgot')
   await page.getByLabel('Email address').fill(next)
   await page.getByRole('button', { name: 'Send me the link' }).click()
@@ -396,9 +432,13 @@ test('every page of the panel and the account works on a small phone and with a 
       const { violations } = await new AxeBuilder({ page: who }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
       found.push(...violations.map((v) => `${path} ${v.id}: ${v.nodes[0]!.target.join()}`))
       if (/undefined|NaN|\[object/.test(await who.locator('main').innerText())) found.push(`${path} shows a broken value`)
-      await who.setViewportSize({ width: 360, height: 740 })
+      await who.setViewportSize({ width: 320, height: 640 })
       const over = await who.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       if (over > 0) found.push(`${path} is ${over} px too wide on a phone`)
+      // Tables that stack on a phone show every column and button.
+      await who.locator('details').evaluateAll((all) => all.forEach((d) => { (d as HTMLDetailsElement).open = true }))
+      const cut = await who.locator('.table').evaluateAll((all) => all.filter((t) => t.scrollWidth > t.clientWidth + 1).length)
+      if (cut) found.push(`${path} has a table that is cut off on a phone`)
       if (process.env.PICTURES && /order\?|\/staff$|part=orders/.test(path)) await shot(who, `phone${path.replace(/\W+/g, '-').slice(0, 30)}`)
       await who.setViewportSize({ width: 1280, height: 720 })
     }
@@ -457,6 +497,84 @@ test('a refund whose answer gets lost is not paid twice, and a guest is forgotte
   await expect(page.getByText('There is nothing about this address.')).toBeVisible()
 })
 
+test('two steps for the whole team: the codes stay until they are saved, then the panel is complete', async () => {
+  const { page: owner } = people.owner
+  // A page of its own: its clock is moved forward below.
+  const staff = await people.staff.context.newPage()
+  await staff.clock.install()
+  const start = async (page: Page, password: string) => {
+    await page.locator('#two-password').fill(password)
+    await page.getByRole('button', { name: 'Turn it on' }).click()
+    await page.getByLabel('Code that the app shows now').fill(totp((await page.locator('code.key').textContent())!))
+    await page.getByRole('button', { name: 'Check the code' }).click()
+    await expect(page.locator('.codes li')).toHaveCount(8)
+  }
+  const forAll = async (on: boolean) => {
+    await go(owner, '/staff/settings')
+    await owner.getByLabel('Everyone in the team needs two-step sign-in').setChecked(on)
+    await owner.getByRole('button', { name: 'Save the settings' }).click()
+    await expect(owner.getByText('Saved. The shop follows it now.')).toBeVisible()
+  }
+  await go(owner, '/staff/me')
+  await start(owner, words.owner)
+  await owner.getByRole('button', { name: 'I have saved them' }).click()
+  await forAll(true)
+
+  await go(staff, '/staff/orders')
+  const locked = staff.getByRole('heading', { level: 1, name: 'One step before you go on' })
+  await expect(locked).toBeVisible()
+  await expect(staff.locator('#password-now')).toHaveCount(0)
+  // Without a connection nobody believes to be signed out.
+  await staff.route('**/api/account/sign-out', (route) => route.abort())
+  await staff.getByRole('button', { name: 'Sign out' }).click()
+  await expect(staff.getByRole('alert').filter({ hasText: 'No answer from the shop.' })).toBeVisible()
+  await staff.unroute('**/api/account/sign-out')
+
+  // The same person has the panel open in a second tab.
+  const second = await people.staff.context.newPage()
+  await second.clock.install()
+  await go(second, '/staff/stock')
+  await expect(second.getByRole('heading', { level: 1, name: 'One step before you go on' })).toBeVisible()
+  await start(staff, words.staff)
+  // Writing down eight codes takes longer than the minute after which the panel looks for news.
+  for (let i = 0; i < 2; i++) {
+    const news = staff.waitForResponse('**/api/team/today')
+    await staff.clock.fastForward(61_000)
+    await news
+    await staff.waitForTimeout(500)
+    await expect(staff.locator('.codes li')).toHaveCount(8)
+  }
+  await second.clock.fastForward(61_000)
+  await expect(second.getByRole('heading', { level: 1, name: 'Stock' })).toBeVisible()
+  await second.close()
+  // Now everything that was refused before must arrive, also the products the owner added.
+  const products = staff.waitForResponse((r) => r.url().endsWith('/api/team/shop') && r.status() === 200)
+  await staff.getByRole('button', { name: 'I have saved them' }).click()
+  await products
+  await expect(staff.getByRole('heading', { level: 1, name: 'Orders' })).toBeVisible()
+
+  // The owner takes the rule back while someone stands in front of the lock: the panel opens by itself.
+  await go(owner, '/staff/people')
+  const sam = owner.locator('tr', { hasText: 'Sam Staff' })
+  await sam.getByRole('button', { name: 'Lost phone: two-step off' }).click()
+  await expect(sam.locator('td').nth(3)).toHaveText('Off')
+  await go(staff, '/staff/orders')
+  if (await staff.getByRole('button', { name: 'Sign in', exact: true }).or(locked).first().waitFor().then(() => staff.getByRole('button', { name: 'Sign in', exact: true }).count())) {
+    await staff.getByLabel('Email address').fill('sam@example.com')
+    await staff.getByLabel('Password', { exact: true }).fill(words.staff)
+    await staff.getByRole('button', { name: 'Sign in', exact: true }).click()
+  }
+  await expect(locked).toBeVisible()
+  await forAll(false)
+  await staff.clock.fastForward(61_000)
+  await expect(staff.getByRole('heading', { level: 1, name: 'Orders' })).toBeVisible()
+  await go(owner, '/staff/me')
+  await owner.locator('#two-password').fill(words.owner)
+  await owner.getByRole('button', { name: 'Turn it off' }).click()
+  await expect(owner.getByRole('button', { name: 'Turn it on' })).toBeVisible()
+  await staff.close()
+})
+
 test('the owner pauses the shop, reads the reports and the activity, and puts everything back', async () => {
   const [{ page: owner }, { page }] = [people.owner, people.customer]
   await go(owner, '/staff/settings')
@@ -483,6 +601,7 @@ test('the owner pauses the shop, reads the reports and the activity, and puts ev
   await owner.getByRole('link', { name: 'Activity' }).click()
   await expect(owner.getByRole('heading', { level: 1, name: 'Activity' })).toBeVisible()
   await expect(owner.locator('tbody')).toContainText('Sam Staff')
+  expect(await owner.locator('tbody').innerText(), 'internal numbers').not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/)
   await shot(owner, 'owner-7-activity')
   await owner.getByRole('link', { name: 'Customers' }).click()
   await owner.getByRole('link', { name: 'Carla Customer' }).click()

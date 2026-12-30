@@ -85,7 +85,7 @@ export const en = {
   checkout: {
     contact: 'Who is it for?', address: 'Where to?', signedIn: (email: string) => `Signed in as ${email}`, signIn: 'Have an account? Sign in and we fill this in.',
     emailUse: 'We write to you only about this order.', emailUseOff: 'We use it only for questions about this order.', phoneHint: 'Only if the courier needs it.',
-    code: 'Discount code', codeOpen: 'I have a discount code', apply: 'Apply', remove: 'Remove', codeOn: (code: string) => `${code} is taken off.`,
+    code: 'Discount code', codeOpen: 'I have a discount code', apply: 'Apply', remove: 'Remove', codeOn: (code: string) => `${code} is applied.`,
     codeProblem: { unknown: 'We do not know this code.', over: 'This code is no longer valid.', 'used-up': 'This code was used too often.' } as Record<string, string>, codeMin: (amount: string) => `This code works from ${amount} of products.`,
     priceChanged: 'A price changed while you were here. This is the new total. Press the button again if it is fine.', codeGone: 'The discount code no longer works, so it was removed. Check the new total.', paused: 'The shop takes no orders right now. Your cart is kept.',
     terms: 'By ordering you accept our', termsLink: 'terms',

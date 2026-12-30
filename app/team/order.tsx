@@ -28,13 +28,13 @@ type Detail = {
   threads: { id: string; topic: string; state: string; changed_at: number }[]
 }
 const MAIL: Record<string, string> = { paid: 'Confirmation', ready: 'Ready for pickup', sent: 'On its way', cancelled: 'Cancelled', refund: 'Refund', returnAsked: 'Return asked', returnAnswer: 'Answer to the return' }
-const MAIL_STATE: Record<string, string> = { waiting: 'being sent', sent: 'sent', failed: 'not sent' }
+const MAIL_STATE: Record<string, string> = { waiting: 'being sent', sent: 'sent', failed: 'not sent', off: 'waits, the email service is not connected' }
 
 export default function Order() {
   const [query] = useQuery()
   const id = query.get('id')
   const { data, setData, error: loadError, reload } = useTeam<Detail>(id && `/orders/${encodeURIComponent(id)}`)
-  const { refresh } = useTeamContext()
+  const { refresh, today } = useTeamContext()
   const { busy, error, run } = useAction()
   const [part, setPart] = useState<'' | 'send' | 'refund' | 'address'>('')
   const [cancel, setCancel] = useState(false)
@@ -82,6 +82,7 @@ export default function Order() {
       {part === 'send' && <Send first={{ carrier: o.carrier, tracking: o.tracking }} busy={busy} onSend={(b) => void step('send', b)} onClose={() => setPart('')} />}
       {part === 'refund' && <Refund left={data.left} busy={busy} onRefund={payBack} onClose={() => setPart('')} />}
       {data.returns.map((r) => <Return key={r.id} r={r} lines={lines} mayRefund={data.mayRefund && data.left > 0} busy={busy} onStep={(b) => void act(`/returns/${r.id}`, b)} onRefund={(amount) => payBack({ amount, reason: 'return' })} refunded={data.refunds.some((x) => x.reason === 'return' && x.state !== 'failed')} />)}
+      <p className="only-print"><strong>Solvane</strong>, ordered {when(o.created_at)}</p>
       <div className="two">
         <section><h2>{delivery ? 'Deliver to' : 'Picked up by'}</h2>
           {part === 'address' ? <Address o={o} busy={busy} onSave={(b) => void step('address', b)} onClose={() => setPart('')} /> : (<>
@@ -103,7 +104,7 @@ export default function Order() {
             {data.history.filter((h) => h.action !== 'refund').map((h, i) => <li key={i}><span className="quiet">{when(h.at)}</span> {ACTION[h.action] ?? h.action}{h.detail && ` (${h.detail})`}, {h.who}</li>)}
             {data.refunds.map((r) => <li key={r.id}><span className="quiet">{when(r.created_at)}</span> Refund {cash(r.amount)}: {r.state === 'done' ? 'done' : r.state === 'failed' ? 'refused by Stripe' : 'Stripe is asked again'} ({r.reason}), {r.who}</li>)}
           </ul>
-          {data.mails.length > 0 && <><h3>Emails</h3><ul className="history">{data.mails.map((m, i) => <li key={i}>{MAIL[m.kind] ?? m.kind}: {MAIL_STATE[m.state]}</li>)}</ul></>}
+          {data.mails.length > 0 && <><h3>Emails</h3><ul className="history">{data.mails.map((m, i) => <li key={i}>{MAIL[m.kind] ?? m.kind}: {MAIL_STATE[m.state === 'waiting' && today && !today.email ? 'off' : m.state]}</li>)}</ul></>}
           {data.threads.length > 0 && <><h3>Messages</h3><ul className="history">{data.threads.map((m) => <li key={m.id}><Link to={`/staff/message?id=${m.id}`}>{TOPIC[m.topic]}, {when(m.changed_at)}</Link></li>)}</ul></>}
           <p className="quiet">This order is deleted on {day('en', o.delete_after)}.</p></section>
       </div>
