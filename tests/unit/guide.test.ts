@@ -8,7 +8,7 @@ const LIGHTS: (Light | 'any')[] = ['bright', 'mixed', 'flat', 'any']
 const WIDTHS: GuideAnswers['width'][] = ['narrow', 'medium', 'wide', 'unknown']
 const all = USES.flatMap((use) => LIGHTS.flatMap((light) => WIDTHS.flatMap((width) => [true, false].map((overGlasses) => ({ use, light, width, overGlasses })))))
 
-describe('free guide (A24)', () => {
+describe('free guide', () => {
   it('is right for all 96 possible answers', () => {
     for (const a of all) {
       const found = recommend(a)

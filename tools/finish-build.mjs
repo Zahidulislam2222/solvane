@@ -49,5 +49,14 @@ if (env !== 'live') {
   writeFileSync(path.join(root, '_headers'), hidden)
 }
 
+// The licenses of the packages inside the browser code ask that their text travels with every copy.
+const inside = ['react', 'react-dom', 'scheduler', 'react-router', 'three', 'meshoptimizer', 'uqr', '@fontsource-variable/atkinson-hyperlegible-next']
+writeFileSync(path.join(root, 'third-party-notices.txt'), inside.map((name) => {
+  const home = path.join('node_modules', name)
+  const file = readdirSync(home).find((f) => /^licen[sc]e(\.\w+)?$/i.test(f))
+  if (!file) throw new Error(`${name}: no license text`)
+  return `${name} ${JSON.parse(readFileSync(path.join(home, 'package.json'), 'utf8')).version}\n\n${readFileSync(path.join(home, file), 'utf8').replaceAll('\r\n', '\n').trim()}\n`
+}).join(`\n${'-'.repeat(72)}\n\n`))
+
 const total = readdirSync(root, { recursive: true, encoding: 'utf8' }).map((f) => statSync(path.join(root, f))).filter((s) => s.isFile())
 console.log(`${pages.length} pages finished for ${site}, ${total.length} files, ${(total.reduce((a, s) => a + s.size, 0) / 1e6).toFixed(1)} MB`)

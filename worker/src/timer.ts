@@ -78,6 +78,9 @@ export async function cleanup(db: D1Database, now: number) {
     db.prepare("DELETE FROM thread WHERE changed_at <= ?").bind(now - service.keepDays.messages * DAY),
     db.prepare('DELETE FROM stock_alert WHERE created_at <= ?').bind(now - service.keepDays.alerts * DAY),
     db.prepare('DELETE FROM activity WHERE at <= ?').bind(now - service.keepDays.activity * DAY),
+    // These two lists have to stay, the names in them not.
+    db.prepare("UPDATE stock_change SET who = 'team' WHERE created_at <= ? AND who <> 'team'").bind(now - service.keepDays.activity * DAY),
+    db.prepare("UPDATE shop_rules SET who = 'team' WHERE created_at <= ? AND who <> 'team'").bind(now - service.keepDays.activity * DAY),
     // Customers who never came back. Nobody in the team is ever deleted by the timer.
     db.prepare("DELETE FROM account WHERE role = 'customer' AND seen_at <= ?").bind(now - service.account.idleDays * DAY),
     // Photos that were uploaded but never used in a product.

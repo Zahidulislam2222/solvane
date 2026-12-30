@@ -5,7 +5,7 @@ import { card, fillWho, watch } from './help'
 const plain = { code: null, codeDiscount: 0, name: null, address: null, sent: null, carrier: null, tracking: null, refunds: [], returns: [], canCancel: false, returnUntil: null, reviewed: null, account: 'none' }
 const total = (page: import('@playwright/test').Page) => page.locator('.summary .is-total dd')
 
-test('cart: the Worker counts the offer; the cart survives a reload (A19, A20)', async ({ page }) => {
+test('cart: the Worker counts the offer; the cart survives a reload', async ({ page }) => {
   await page.goto('/en')
   await page.waitForSelector('html[data-ready]')
   await card(page, 'brant').locator('.quick-add').click()
@@ -48,7 +48,7 @@ test('changing the cart while an answer is arriving never breaks the page', asyn
   expect(seen.problems).toEqual([])
 })
 
-test('checkout: pickup, delivery by postal area, refusal outside, tax to the cent (A19)', async ({ page }) => {
+test('checkout: pickup, delivery by postal area, refusal outside, tax to the cent', async ({ page }) => {
   await page.goto('/en')
   await page.waitForSelector('html[data-ready]')
   await card(page, 'brant').locator('.quick-add').click()
@@ -92,7 +92,7 @@ test('checkout sends no price, uses one attempt for the same cart, and explains 
   await expect(page.locator('.cart-button b')).toHaveText('1')
 })
 
-test('the real Worker refuses changed prices, unknown parts and foreign pages (A9, A26)', async ({ page, request, baseURL }) => {
+test('the real Worker refuses changed prices, unknown parts and foreign pages', async ({ page, request, baseURL }) => {
   await page.goto('/en')
   const quote = (data: unknown, headers: Record<string, string> = { origin: baseURL! }) => request.post('/api/quote', { data, headers })
   const line = { product: 'fulmar', skus: ['fulmar-lens-ember', 'fulmar-frame-chalk', 'fulmar-strap-ink'], qty: 1 }
@@ -108,7 +108,7 @@ test('the real Worker refuses changed prices, unknown parts and foreign pages (A
   expect((await request.get(`/api/orders/${crypto.randomUUID()}`)).status()).toBe(404)
 })
 
-test('the order page needs its link, and shows items, total and mode in both languages (A12, A21)', async ({ page }) => {
+test('the order page needs its link, and shows items, total and mode in both languages', async ({ page }) => {
   await page.goto('/en/order')
   await expect(page.getByText('There is no order at this address.')).toBeVisible()
   let state = 'waiting'
@@ -131,7 +131,7 @@ test('the order page needs its link, and shows items, total and mode in both lan
   await expect(page.getByText('202,36')).toBeVisible()
 })
 
-test('size view: width first, then a comparison with an own pair (A22)', async ({ page }) => {
+test('size view: width first, then a comparison with an own pair', async ({ page }) => {
   await page.goto('/en/products/brant')
   await page.waitForSelector('html[data-ready]')
   await expect(page.locator('.size-main strong')).toHaveText('144')
@@ -144,7 +144,7 @@ test('size view: width first, then a comparison with an own pair (A22)', async (
   await expect(page.getByText('Type a number between 90 and 220.')).toBeVisible()
 })
 
-test('guide: four answers give reasons; the AI part can be stopped and fails kindly (A24)', async ({ page }) => {
+test('guide: four answers give reasons; the AI part can be stopped and fails kindly', async ({ page }) => {
   await page.goto('/en/guide')
   await page.waitForSelector('html[data-ready]')
   await page.getByRole('radio', { name: 'Snow', exact: true }).check({ force: true })

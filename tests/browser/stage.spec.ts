@@ -9,7 +9,7 @@ const modelRequests = (page: import('@playwright/test').Page) => {
   return list
 }
 
-test('nothing 3D loads before interest; the first opening stays under 600 KB (A5)', async ({ page }) => {
+test('nothing 3D loads before interest; the first opening stays under 600 KB', async ({ page }) => {
   const requests = modelRequests(page)
   let bytes = 0
   await page.goto('/en', { waitUntil: 'networkidle' })
@@ -25,7 +25,7 @@ test('nothing 3D loads before interest; the first opening stays under 600 KB (A5
   expect(bytes).toBeLessThan(600_000)
 })
 
-test('the photo leaves only after the model was drawn at the same place (A2)', async ({ page }) => {
+test('the photo leaves only after the model was drawn at the same place', async ({ page }) => {
   await noHint(page)
   await openFromWall(page, 'tern')
   await drawn(page)
@@ -42,7 +42,7 @@ test('the photo leaves only after the model was drawn at the same place (A2)', a
 })
 
 for (const id of products.map((p: { id: string }) => p.id)) {
-  test(`${id}: draws in 3D, and its photo and model match (A2, A18)`, async ({ page }) => {
+  test(`${id}: draws in 3D, and its photo and model match`, async ({ page }) => {
     await noHint(page)
     await page.goto(`/en/products/${id}`)
     await page.waitForSelector('html[data-ready]')
@@ -67,7 +67,7 @@ for (const id of products.map((p: { id: string }) => p.id)) {
   })
 }
 
-test('turns by button, key and drag in both directions, and says where it is (A3, A14)', async ({ page }) => {
+test('turns by button, key and drag in both directions, and says where it is', async ({ page }) => {
   await noHint(page)
   await openFromWall(page, 'brant')
   await drawn(page)
@@ -113,7 +113,7 @@ const buyingWorks = async (page: import('@playwright/test').Page) => {
   await expect(page.locator('.drawer .is-total dd')).toContainText('$')
 }
 
-test.describe('faults: photos stay and buying works (A6)', () => {
+test.describe('faults: photos stay and buying works', () => {
   test('no WebGL', async ({ page }) => {
     await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null })
     const counted = page.waitForRequest(/api\/count\/no-webgl/)

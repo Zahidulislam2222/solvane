@@ -15,7 +15,7 @@ const TABLE: [string, Line[], 'pickup' | 'delivery', string | null, number[]][] 
   ['two goggles get no offer, near Montreal', [l('merlin', 'merlin-ink'), l('merlin', 'merlin-chalk')], 'delivery', 'J4B 5E4', [29000, 0, 1100, 1505, 3002, 34607]],
 ]
 
-describe('prices to the cent (A19)', () => {
+describe('prices to the cent', () => {
   it.each(TABLE)('%s', (_, lines, mode, postal, expected) => {
     const q = quote(lines, mode, postal)
     expect([q.subtotal, q.discount, q.delivery, q.taxes[0]!.amount, q.taxes[1]!.amount, q.total]).toEqual(expected)
@@ -29,7 +29,7 @@ describe('prices to the cent (A19)', () => {
   })
 })
 
-describe('delivery area (A19)', () => {
+describe('delivery area', () => {
   it.each([['H2X 1Y4', 'montreal'], ['J4B5E4', 'near'], ['j8x-1a1', 'quebec'], ['G1R2B5', 'quebec']])('%s is %s', (code, zone) => {
     expect(zoneFor(cleanPostal(code)!)?.id).toBe(zone)
   })
@@ -41,7 +41,7 @@ describe('delivery area (A19)', () => {
   })
 })
 
-describe('builder price (A26)', () => {
+describe('builder price', () => {
   // Hand table: base 169.00; lens 0/15/15/25; frame 0/0/10; strap 0/0/5/5.
   const extra = { lens: [0, 1500, 1500, 2500], frame: [0, 0, 1000], strap: [0, 0, 500, 500] }
   const fulmar = productById('fulmar')!

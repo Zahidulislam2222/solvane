@@ -14,7 +14,7 @@ const post = (body: unknown, headers: Record<string, string> = {}) =>
   ({ method: 'POST', body: JSON.stringify(body), headers: { origin: ORIGIN, 'content-type': 'application/json', ...headers } })
 const cart = (extra: object = {}) => ({ attempt: crypto.randomUUID(), lines: [line('brant', ['brant-ink'])], mode: 'pickup', postal: null, contact: CONTACT, code: null, seen: 14832, language: 'en', ...extra })
 
-describe('checkout over HTTP (A9)', () => {
+describe('checkout over HTTP', () => {
   it('ignores nothing silently: a price or total from the browser is refused', async () => {
     await stock()
     const app = createApp({ gateway: () => new FakePay() })
@@ -79,7 +79,7 @@ describe('a Stripe key that could take real money', () => {
   })
 })
 
-describe('messages from Stripe (A10)', () => {
+describe('messages from Stripe', () => {
   const stripe = new Stripe(env.STRIPE_SECRET_KEY, { httpClient: Stripe.createFetchHttpClient() })
   let posted = 0
   const send = async (pay: FakePay, event: object, secret = env.STRIPE_WEBHOOK_SECRET) => {
@@ -108,7 +108,7 @@ describe('messages from Stripe (A10)', () => {
     expect(await state(id)).toBe('paid')
     expect(await left('brant-ink')).toBe(2)
   })
-  it('refuses a wrong signature and leaves messages of other projects alone', async () => {
+  it('refuses a wrong signature and leaves messages about something else alone', async () => {
     const pay = new FakePay()
     expect((await send(pay, event('x', 'evt_4'), ['whsec', 'wrongwrongwrong'].join('_'))).status).toBe(400)
     expect((await createApp().request('/api/stripe', { method: 'POST', body: '{}' }, env)).status).toBe(400)
@@ -141,7 +141,7 @@ it('refuses to charge another total than the one on the screen, and shows the ne
   expect(await db.prepare('SELECT COUNT(*) AS n FROM orders').first('n')).toBe(0)
 })
 
-describe('email (A16, A21)', () => {
+describe('email', () => {
   const ready = { ...env, RESEND_API_KEY: 'fake', MAIL_FROM: 'orders@example.com' } as Env
   const paid = async (language: 'en' | 'fr' = 'en') => {
     await stock()
@@ -192,7 +192,7 @@ describe('email (A16, A21)', () => {
   })
 })
 
-describe('AI guide (A24)', () => {
+describe('AI guide', () => {
   const ready = { ...env, ANTHROPIC_API_KEY: 'fake' } as Env
   const question = { question: 'Which goggles fit over glasses?', earlier: [], language: 'en' as const }
   const client = (answer: object | string, stop = 'end_turn') => (() => ({ messages: { create: async () => ({

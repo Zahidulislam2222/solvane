@@ -1,12 +1,5 @@
-# Security CI template — copy to <repo>/.github/workflows/security.yml
-# Layer 3 (see README.md): the backstop that blocks the branch for anything that slipped
-# past the agent hooks and pre-commit.
-#
-# Everything below runs on GitHub's free tier for public AND private repos.
-# NOTE on the optional Claude review job at the bottom: it needs an
-# ANTHROPIC_API_KEY secret, and API usage is PAID (billed per token, separate
-# from the Claude Max plan). It ships commented out on purpose — prefer running
-# /security-review inside Claude Code (covered by the plan) before merging.
+# Three scanners on every push to main and every pull request: leaked keys in the new commits,
+# unsafe code patterns, and the Python scripts. A finding is fixed, not silenced.
 
 name: security
 on:
@@ -40,20 +33,3 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pipx run bandit -q -ll -r .
-        # Remove this job for non-Python repos.
-
-  # OPTIONAL — LLM security review of PR diffs (contextual issues SAST misses:
-  # missing auth checks, logic flaws). Uncomment only after adding the
-  # ANTHROPIC_API_KEY repo secret. PAID API usage — see note at top.
-  #
-  # claude-security-review:
-  #   if: github.event_name == 'pull_request'
-  #   runs-on: ubuntu-latest
-  #   permissions:
-  #     pull-requests: write
-  #     contents: read
-  #   steps:
-  #     - uses: actions/checkout@v4
-  #     - uses: anthropics/claude-code-security-review@main
-  #       with:
-  #         claude-api-key: ${{ secrets.ANTHROPIC_API_KEY }}

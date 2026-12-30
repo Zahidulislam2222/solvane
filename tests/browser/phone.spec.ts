@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { drawn, noHint, stage } from './help'
 
-test('the buy button is always visible and covers no control on a small phone (A20)', async ({ page }) => {
+test('the buy button is always visible and covers no control on a small phone', async ({ page }) => {
   for (const [width, height] of [[360, 640], [412, 839]] as const) {
     await page.setViewportSize({ width, height })
     await page.goto('/fr/products/fulmar')
@@ -21,7 +21,7 @@ test('the buy button is always visible and covers no control on a small phone (A
   }
 })
 
-test('the keyboard never lands on something hidden behind the buy bar (A14)', async ({ page }) => {
+test('the keyboard never lands on something hidden behind the buy bar', async ({ page }) => {
   await page.goto('/en/products/fulmar')
   await page.waitForSelector('html[data-ready]')
   const hidden: string[] = []
@@ -40,7 +40,7 @@ test('the keyboard never lands on something hidden behind the buy bar (A14)', as
   expect(hidden).toEqual([])
 })
 
-test('a finger moving up scrolls the page, a finger moving sideways turns the product (A3)', async ({ page, context }) => {
+test('a finger moving up scrolls the page, a finger moving sideways turns the product', async ({ page, context }) => {
   await noHint(page)
   await page.goto('/en')
   await page.waitForSelector('html[data-ready]')
