@@ -26,7 +26,7 @@ export function aboutOf({ action, subject, detail }: Entry): { text: string; lin
   if (action === 'person-invited') return { text: `${subject}, as ${detail}` }
   if (action === 'stock-changed') {
     const name = skuName('en', subject)
-    return { text: `${name === subject ? 'A product that was deleted' : name}: ${detail}` }
+    return { text: `${name === subject ? 'An added product' : name}: ${detail}` }
   }
   const text = [subject, action === 'refund' ? money('en', Math.round(Number(detail) * 100)) : detail].filter(Boolean).join(': ')
   return subject.startsWith('SV-') ? { text, link: `/staff/orders?search=${subject}` } : { text }

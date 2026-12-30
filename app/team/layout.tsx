@@ -4,7 +4,7 @@ import { WORDS } from '../../content/ui'
 import { SignInForm } from '../features/account/sign-in-form'
 import { TwoStep } from '../features/account/security'
 import { applyLive, useLive } from '../lib/live'
-import { askMeAgain, signOut, useMe, useMeFailed, type Self } from '../lib/me'
+import { askMeAgain, setMe, signOut, useMe, useMeFailed, type Self } from '../lib/me'
 import { ShopContext } from '../lib/shop'
 import { ApiError, ask } from '../lib/api'
 import { useAction } from '../ui/form'
@@ -30,16 +30,20 @@ export default function TeamLayout() {
   const shop = useMemo(() => ({ language: 'en' as const, words: WORDS.en, openCart: nothing, say: nothing, version }), [version])
   const inside = Boolean(me && me.role !== 'customer')
   const twoStep = me?.twoStep
-  const now = useRef({ lock, twoStep })
-  now.current = { lock, twoStep }
+  const locked = useRef(lock)
+  locked.current = lock
+  /** The recovery codes are on the screen, or on their way. They are shown only once. */
+  const codes = useRef(false)
+  const onCodes = useCallback((there: boolean) => { codes.current = there }, [])
   const refresh = useCallback(async () => {
     try {
       const news = await team<Today>('/today')
-      if (now.current.lock && !now.current.twoStep) {
-        // The shop lets this person in again. Either the rule was taken back, or the recovery codes are on the screen this moment.
-        // They are shown only once, so the page waits until someone says that they are saved.
+      if (locked.current) {
+        // The shop lets this person in again: the second step is on, perhaps from another tab, or the rule was taken back.
         const { me: fresh } = await ask<{ me: Self | null }>('/account')
-        if (fresh?.twoStep && !now.current.twoStep) return
+        // The page opens only when nobody is still writing codes down.
+        if (codes.current) return
+        setMe(fresh)
       }
       setToday(news)
       setLock(false)
@@ -98,7 +102,7 @@ export default function TeamLayout() {
           </header>
           {lock ? (
             <main id="content" className="team-page"><h1>One step before you go on</h1>
-              <p className="notice">The owner asks everyone in the team to use two-step sign-in. Turn it on below. It takes about a minute.</p><TwoStep me={value.me} /></main>
+              <p className="notice">The owner asks everyone in the team to use two-step sign-in. Turn it on below. It takes about a minute.</p><TwoStep me={value.me} onCodes={onCodes} /></main>
           ) : <Outlet />}
         </div>
       </TeamContext>

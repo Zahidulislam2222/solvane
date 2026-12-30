@@ -505,6 +505,11 @@ test('two steps for the whole team: the codes stay until they are saved, then th
   await expect(staff.getByRole('alert').filter({ hasText: 'No answer from the shop.' })).toBeVisible()
   await staff.unroute('**/api/account/sign-out')
 
+  // The same person has the panel open in a second tab.
+  const second = await people.staff.context.newPage()
+  await second.clock.install()
+  await go(second, '/staff/stock')
+  await expect(second.getByRole('heading', { level: 1, name: 'One step before you go on' })).toBeVisible()
   await start(staff, words.staff)
   // Writing down eight codes takes longer than the minute after which the panel looks for news.
   for (let i = 0; i < 2; i++) {
@@ -514,6 +519,9 @@ test('two steps for the whole team: the codes stay until they are saved, then th
     await staff.waitForTimeout(500)
     await expect(staff.locator('.codes li')).toHaveCount(8)
   }
+  await second.clock.fastForward(61_000)
+  await expect(second.getByRole('heading', { level: 1, name: 'Stock' })).toBeVisible()
+  await second.close()
   // Now everything that was refused before must arrive, also the products the owner added.
   const products = staff.waitForResponse((r) => r.url().endsWith('/api/team/shop') && r.status() === 200)
   await staff.getByRole('button', { name: 'I have saved them' }).click()
