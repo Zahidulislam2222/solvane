@@ -253,6 +253,12 @@ test('someone from the staff accepts the invitation, prepares and sends the orde
   await page.getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(search).toHaveValue('')
   await expect(page).toHaveURL(/\/staff\/stock$/)
+  await search.fill('brant')
+  await expect(page).toHaveURL(/search=brant$/)
+  await page.goBack()
+  await expect(search).toHaveValue('tern gold')
+  await page.goForward()
+  await expect(search).toHaveValue('brant')
 })
 
 test('the customer follows the order, asks a question and gets the answer', async () => {
@@ -430,6 +436,7 @@ test('every page of the panel and the account works on a small phone and with a 
       const over = await who.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       if (over > 0) found.push(`${path} is ${over} px too wide on a phone`)
       // Tables that stack on a phone show every column and button.
+      await who.locator('details').evaluateAll((all) => all.forEach((d) => { (d as HTMLDetailsElement).open = true }))
       const cut = await who.locator('.table').evaluateAll((all) => all.filter((t) => t.scrollWidth > t.clientWidth + 1).length)
       if (cut) found.push(`${path} has a table that is cut off on a phone`)
       if (process.env.PICTURES && /order\?|\/staff$|part=orders/.test(path)) await shot(who, `phone${path.replace(/\W+/g, '-').slice(0, 30)}`)

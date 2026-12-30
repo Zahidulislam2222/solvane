@@ -1085,6 +1085,7 @@ test('22 every page of panel and account: accessible, no broken value, fits a sm
         const over = await who.evaluate(() => document.documentElement.scrollWidth - innerWidth)
         if (over > 0) found.push(`${name} is ${over} px too wide at ${width}`)
         // Tables that stack on a phone show every column and button.
+        await who.locator('details').evaluateAll((all) => all.forEach((d) => { (d as HTMLDetailsElement).open = true }))
         const cut = await who.locator('.table').evaluateAll((all) => all.filter((t) => t.scrollWidth > t.clientWidth + 1).length)
         if (cut) found.push(`${name} has a table that is cut off at ${width}`)
       }

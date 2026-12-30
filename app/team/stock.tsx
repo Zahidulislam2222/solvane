@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router'
+import { useLocation, useNavigationType } from 'react-router'
 import { useQuery } from '../lib/browser'
 import { Field, useAction } from '../ui/form'
 import { Empty, Page, Problem, team, teamMeta, unsure, useTeam, when } from './kit'
@@ -18,8 +18,9 @@ export default function Stock() {
   const [chosen, setChosen] = useState<{ search: string; onlyLow: boolean } | null>(null)
   const { key, state } = useLocation()
   const own = Boolean((state as { typed?: boolean } | null)?.typed)
-  // Another way here, such as the menu: the address decides again.
-  useEffect(() => { if (!own) setChosen(null) }, [key, own])
+  const moved = useNavigationType() === 'POP'
+  // Another way here, such as the menu or the Back button: the address decides again.
+  useEffect(() => { if (!own || moved) setChosen(null) }, [key, own, moved])
   const { search, onlyLow } = chosen ?? { search: query.get('search') ?? '', onlyLow: query.get('low') === '1' }
   const change = (next: { search?: string; onlyLow?: boolean }) => {
     const now = { search, onlyLow, ...next }
